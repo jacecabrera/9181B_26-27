@@ -16,7 +16,7 @@
  * All other competition modes are blocked by initialize; it is recommended
  * to keep execution time for this mode under a few seconds.
  */
-void initialize() {
+
     /** 
     auton_selector_init();
 
@@ -28,6 +28,7 @@ void initialize() {
         pros::lcd::set_text(2, "IMU FAILED, check IMU port and restart");
     }
     */
+   void initialize() {
     auton_selector_init();               // first, so the screen isn't blank for 2 s
     left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
