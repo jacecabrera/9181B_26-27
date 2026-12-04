@@ -32,9 +32,6 @@ public:
 void set_output_limit(double limit);        // enables integral anti-windup
 void set_derivative_filter(double alpha);   // 0<alpha<=1, 1 = unfiltered
 double get_integral() const { return integral; }
-// private:
-double out_limit = 0.0, d_alpha = 1.0, d_filt = 0.0, prev_meas = 0.0;
-bool meas_primed = false;
     double compute_error(double err, double target_vel = 0.0);
 
     /**
@@ -54,13 +51,14 @@ bool meas_primed = false;
 private:
     double kP, kI, kD, kF, kG;
     double starti, max_i;
-
     double target = 0.0;
     double error = 0.0;
     double prev_error = 0.0;
     double integral = 0.0;
     double derivative = 0.0;
     bool primed = false;
+    double out_limit = 0.0, d_alpha = 1.0, d_filt = 0.0, prev_meas = 0.0;
+    bool meas_primed = false;
 };
 
 } // namespace utils

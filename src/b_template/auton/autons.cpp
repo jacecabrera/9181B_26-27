@@ -4,11 +4,13 @@
 #include "globals.hpp"
 #include "config.hpp"
 
+namespace lc = b_template::config::lift;
+
 namespace {
 using namespace b_template;
 
-//utils::PIDF drive_pid() { return utils::PIDF(config::LATERAL_kP, config::LATERAL_kI, config::LATERAL_kD, 0.0, 0.0, 200.0, 2000.0); }
-//utils::PIDF turn_pid()  { return utils::PIDF(config::ANGULAR_kP, config::ANGULAR_kI, config::ANGULAR_kD, 0.0, 0.0, 15.0, 2000.0); }
+utils::PIDF drive_pid() { return utils::PIDF(config::LATERAL_kP, config::LATERAL_kI, config::LATERAL_kD, 0.0, 0.0, 200.0, 2000.0); }
+utils::PIDF turn_pid()  { return utils::PIDF(config::ANGULAR_kP, config::ANGULAR_kI, config::ANGULAR_kD, 0.0, 0.0, 15.0, 2000.0); }
 /**
 void wait_for_lift(std::uint32_t timeout_ms = 1500) {
     std::uint32_t t0 = pros::millis();
@@ -18,8 +20,20 @@ void wait_for_lift(std::uint32_t timeout_ms = 1500) {
 }
 // --- Red Routine Implementations ---
 void run_red_goal_rush(void) {
-    
-    //drive_chassis.turn_to_angle(99.0, turn_pid());
+    pros::delay(1500);
+    lift.set_target(lc::PRESET_DOWN);  lift.wait_until_settled(1500);
+    pros::delay(100);
+    claw.spin(127);
+    pros::delay(800);
+    drive_chassis.drive_distance(-12.1, drive_pid(), 3000);
+    claw.stop();
+    pros::delay(400);
+    lift.set_target(lc::PRESET_CLEAR); lift.wait_until_settled(800);
+    pros::delay(150);
+    claw.spin(-127); pros::delay(350); claw.stop();
+    drive_chassis.drive_distance(28, drive_pid(), 1100);
+    drive_chassis.drive_distance(-5, drive_pid(), 1000);
+    drive_chassis.drive_distance(10, drive_pid(), 1100);
 }
 
 

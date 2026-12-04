@@ -115,8 +115,12 @@ void opcontrol() {
     heading_hold.reset();
     left_mg.tare_position_all();
 
-            left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
+    left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
+
+    constexpr double JOG = 1.5;          // lift degrees per 10 ms loop
+    bool lift_jogging = false;
+
     while (true) {
         heading_hold.update(master, left_mg, right_mg, imu);
 
@@ -129,15 +133,12 @@ void opcontrol() {
         }
 
         if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
-            lift.move(127);  // Move up
-        } 
-        else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-            lift.move(-127); // Move down
-        } 
-        else {
-            lift.stop();     // Brake hold locks position
+            lift.jog(+JOG);  lift_jogging = true;
+        } else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
+            lift.jog(-JOG);  lift_jogging = true;
+        } else if (lift_jogging) {
+            lift.hold();     lift_jogging = false;   // freeze at wherever it was released
         }
-        // no lift.update(): the lift task runs it
 
         pros::delay(10);
     }

@@ -53,7 +53,6 @@ double PIDF::compute(double current, double target_vel, double dt) {
 }
 void PIDF::set_output_limit(double l) { out_limit = l; }
 void PIDF::set_derivative_filter(double a) { d_alpha = std::clamp(a, 0.01, 1.0); }
-// reset(): also add  d_filt = 0.0; prev_meas = 0.0; meas_primed = false;
 
 double PIDF::compute_error(double err, double target_vel) {
     error = err;
@@ -83,8 +82,10 @@ void PIDF::reset() {
     integral = 0.0;
     derivative = 0.0;
     primed = false;
+    d_filt = 0.0;
+    prev_meas = 0.0;
+    meas_primed = false;
 }
-
 void PIDF::set_constants(double kP, double kI, double kD, double kF, double kG, double starti, double max_i) {
     this->kP = kP;
     this->kI = kI;
