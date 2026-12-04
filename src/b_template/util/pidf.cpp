@@ -2,6 +2,19 @@
 #include <cmath>
 #include <algorithm>
 
+namespace lift {
+    inline constexpr int    ROT_PORT = 0;    // TODO, negative if it reads backwards (0 trips the assert)
+    inline constexpr double ZERO_DEG = 0.0;  // TODO sensor angle with lift fully down
+    inline constexpr double MIN_DEG  = 0.0;
+    inline constexpr double MAX_DEG  = 100.0;// TODO
+    inline constexpr double kP = 100.0;      // placeholder
+    inline constexpr double kD = 8.0;        // placeholder
+    inline constexpr double kG = 1200.0;     // TODO measure
+    inline constexpr double V_MAX = 120.0;   // deg/s, setpoint speed limit
+    inline constexpr double PRESET_DOWN  = 0.0;
+    inline constexpr double PRESET_CLEAR = 20.0; // TODO
+}
+
 namespace b_template {
 namespace utils {
 
@@ -13,9 +26,34 @@ void PIDF::set_target(double target) {
     //reset();
 }
 
-double PIDF::compute(double current, double target_vel) {
-    return compute_error(target - current, target_vel);
+double PIDF::compute(double current, double target_vel, double dt) {
+    if (dt <= 0.0) return compute_error(target - current, target_vel);  // legacy
+
+    error = target - current;
+    if (meas_primed) {
+        double raw = -(current - prev_meas) / dt;          // D on measurement: no kick
+        d_filt = d_alpha * raw + (1.0 - d_alpha) * d_filt;
+    } else d_filt = 0.0;
+    prev_meas = current; meas_primed = true; derivative = d_filt;
+
+    if (primed && ((error > 0.0) != (prev_error > 0.0))) integral = 0.0;
+    prev_error = error; primed = true;
+
+    const double ff = target_vel * kF + kG;
+    const double unsat = error * kP + integral * kI + derivative * kD + ff;
+    const bool pushing_sat = out_limit > 0.0 && std::fabs(unsat) > out_limit
+                             && ((unsat > 0.0) == (error > 0.0));
+
+    if (kI == 0.0) integral = 0.0;
+    else if (starti > 0.0 && std::fabs(error) >= starti) integral = 0.0;
+    else if (!pushing_sat) integral += error * dt;
+    if (max_i > 0.0) integral = std::clamp(integral, -max_i, max_i);
+
+    return error * kP + integral * kI + derivative * kD + ff;
 }
+void PIDF::set_output_limit(double l) { out_limit = l; }
+void PIDF::set_derivative_filter(double a) { d_alpha = std::clamp(a, 0.01, 1.0); }
+// reset(): also add  d_filt = 0.0; prev_meas = 0.0; meas_primed = false;
 
 double PIDF::compute_error(double err, double target_vel) {
     error = err;

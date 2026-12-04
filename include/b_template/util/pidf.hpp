@@ -28,7 +28,13 @@ public:
      * @param target_vel Planned target velocity (used with kF). Defaults to 0.0.
      * @return Calculated output in motor units (e.g., mV).
      */
-    double compute(double current, double target_vel = 0.0);
+    double compute(double current, double target_vel = 0.0, double dt = 0.0);
+void set_output_limit(double limit);        // enables integral anti-windup
+void set_derivative_filter(double alpha);   // 0<alpha<=1, 1 = unfiltered
+double get_integral() const { return integral; }
+// private:
+double out_limit = 0.0, d_alpha = 1.0, d_filt = 0.0, prev_meas = 0.0;
+bool meas_primed = false;
     double compute_error(double err, double target_vel = 0.0);
 
     /**
