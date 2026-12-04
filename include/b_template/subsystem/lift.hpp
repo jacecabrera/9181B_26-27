@@ -10,6 +10,7 @@ class Lift {
 public:
     Lift();
 
+    void init();               // call once from initialize()
     void move(int voltage);
     void stop();
     double get_position() const;

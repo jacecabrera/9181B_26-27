@@ -15,20 +15,21 @@ void wait_for_lift(std::uint32_t timeout_ms = 1500) {
     while (!lift.at_target() && pros::millis() - t0 < timeout_ms) pros::delay(10);
 }
 */
-} // namespace
-
+}
 // --- Red Routine Implementations ---
 void run_red_goal_rush(void) {
-    lift.move(-127); pros::delay(385); lift.stop();
+    pros::delay(1500);
+    lift.move(-127); pros::delay(800); lift.stop();
     pros::delay(100);
     claw.spin(127); 
-    drive_chassis.drive_distance(-12.1, drive_pid(), 1000);
+    pros::delay(800);
+    drive_chassis.drive_distance(-12.1, drive_pid(), 3000);
     claw.stop();
-    pros::delay(100);
-    lift.move(127); pros::delay(100); lift.stop(); pros::delay(50); claw.spin(-127); pros::delay(350); claw.stop();
-    drive_chassis.drive_distance(28, drive_pid(), 1000);
+    pros::delay(400);
+    lift.move(127); pros::delay(280); lift.stop(); pros::delay(150); claw.stop(); pros::delay(150); claw.spin(-127); pros::delay(350); claw.stop();
+    drive_chassis.drive_distance(28, drive_pid(), 1100);
     drive_chassis.drive_distance(-5, drive_pid(), 1000);
-    drive_chassis.drive_distance(10, drive_pid(), 1000);
+    drive_chassis.drive_distance(10, drive_pid(), 1100);
     //drive_chassis.turn_to_angle(99.0, turn_pid());
 }
 

@@ -5,8 +5,10 @@ namespace b_template {
 namespace subsystem {
 
 Lift::Lift()
-    : lift_motors({20, -11}, pros::MotorGearset::green) // Port 11 reversed so motors don't fight
-{
+    : lift_motors({2, -12}, pros::MotorGearset::green) // Port 12 reversed so motors don't fight
+{}
+
+void Lift::init() {
     lift_motors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
 }
 

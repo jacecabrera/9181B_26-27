@@ -32,8 +32,8 @@
     auton_selector_init();               // first, so the screen isn't blank for 2 s
     left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
-    //claw.init();
-    //lift.init();                         // robot must start with the lift fully down
+    claw.init();
+    lift.init();                         // robot must start with the lift fully down
     if (imu.reset(true) == PROS_ERR) {   // blocks ~2 s, keep the robot still
         master.rumble("---");
         master.set_text(0, 0, "IMU FAILED");
@@ -118,7 +118,6 @@ void opcontrol() {
             left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     while (true) {
-        std::printf("left motor0 pos: %.1f\n", left_mg.get_position());
         heading_hold.update(master, left_mg, right_mg, imu);
 
         if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {

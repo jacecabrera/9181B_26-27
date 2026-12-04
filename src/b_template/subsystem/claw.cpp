@@ -6,6 +6,10 @@ namespace subsystem {
 // Constructor implementation
 Claw::Claw(int port, bool reverse) : claw_motor(reverse ? -port : port) {}
 
+void Claw::init() {
+    claw_motor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
+}
+
 void Claw::spin(int voltage) {
     claw_motor.move(voltage);
 }
