@@ -6,7 +6,7 @@ namespace b_template {
     namespace config {
         // Lift (positions are lift degrees; 0 = fully down)
         namespace lift {
-            inline constexpr int    ROT_PORT = 0;      // TODO: your rotation sensor port, negative if it reads backwards (0 fails the build on purpose)
+            inline constexpr int    ROT_PORT = 1;      // TODO: your rotation sensor port, negative if it reads backwards (0 fails the build on purpose)
             inline constexpr double ZERO_DEG = 0.0;    // TODO: sensor angle (deg) with the lift fully down
             inline constexpr double MIN_DEG  = 0.0;
             inline constexpr double MAX_DEG  = 100.0;  // TODO: measure the top

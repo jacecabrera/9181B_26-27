@@ -2,19 +2,6 @@
 #include <cmath>
 #include <algorithm>
 
-namespace lift {
-    inline constexpr int    ROT_PORT = 0;    // TODO, negative if it reads backwards (0 trips the assert)
-    inline constexpr double ZERO_DEG = 0.0;  // TODO sensor angle with lift fully down
-    inline constexpr double MIN_DEG  = 0.0;
-    inline constexpr double MAX_DEG  = 100.0;// TODO
-    inline constexpr double kP = 100.0;      // placeholder
-    inline constexpr double kD = 8.0;        // placeholder
-    inline constexpr double kG = 1200.0;     // TODO measure
-    inline constexpr double V_MAX = 120.0;   // deg/s, setpoint speed limit
-    inline constexpr double PRESET_DOWN  = 0.0;
-    inline constexpr double PRESET_CLEAR = 20.0; // TODO
-}
-
 namespace b_template {
 namespace utils {
 

@@ -17,18 +17,7 @@
  * to keep execution time for this mode under a few seconds.
  */
 
-    /** 
-    auton_selector_init();
-
-    left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
-    right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
-
-    // Blocks until calibration finishes (about 2 s). Returns PROS_ERR on failure.
-    if (imu.reset(true) == PROS_ERR) {
-        pros::lcd::set_text(2, "IMU FAILED, check IMU port and restart");
-    }
-    */
-   void initialize() {
+void initialize() {
     auton_selector_init();               // first, so the screen isn't blank for 2 s
     left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
@@ -46,7 +35,6 @@
  * the robot is enabled, this task will exit.
  */
 void disabled() {}
-//* */
 /**
  * Runs after initialize(), and before autonomous when connected to the Field
  * Management System or the VEX Competition Switch. This is intended for
@@ -70,32 +58,10 @@ void competition_initialize() {}
  * from where it left off.
  */
 void autonomous() {
-        left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+    left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
     right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
     run_selected_auton();
 
-    /** 
-    switch (selected_auton.routine) {
-        case AutonRoutine::RED_GOAL_RUSH:
-            // Run Red Goal Rush path
-            break;
-        case AutonRoutine::RED_SAFE_WP:
-            // Run Red Safe Win Point path
-            break;
-        case AutonRoutine::BLUE_GOAL_RUSH:
-            // Run Blue Goal Rush path
-            break;
-        case AutonRoutine::BLUE_SAFE_WP:
-            // Run Blue Safe Win Point path
-            break;
-        case AutonRoutine::SKILLS_FULL:
-            // Run Full 60s Skills path
-            break;
-        default:
-            // Default fallback action
-            break;
-    }
-    */
 }
 
 /**
