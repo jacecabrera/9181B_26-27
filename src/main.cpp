@@ -99,7 +99,7 @@ void opcontrol() {
         if (pros::millis() - last_dbg > 250) {
             last_dbg = pros::millis();
             char buf[40];
-            std::snprintf(buf, sizeof buf, "lift %.1f", lift.angle());
+            std::snprintf(buf, sizeof buf, "lift %-9.1f", lift.angle());
             master.set_text(1, 0, buf);
         }
 

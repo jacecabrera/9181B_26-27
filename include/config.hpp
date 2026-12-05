@@ -5,10 +5,13 @@
 namespace b_template {
     namespace config {
         // Lift: raw rotation sensor angles (deg)
+        // Lift: raw rotation sensor angles (deg). The raw angle FALLS as the lift rises and
+        // passes through the 0/360 seam on the way up (34.54 -> 0 -> 359 -> 296).
         namespace lift {
             inline constexpr int    ROT_PORT = 1;
-            inline constexpr double BOTTOM = 34.54;
-            inline constexpr double TOP    = 296;
+            inline constexpr double BOTTOM = 34.54;   // raw angle with the lift on the bottom stop
+            inline constexpr double TOP    = 296.0;   // raw angle with the lift on the top stop
+            inline constexpr double RANGE  = (BOTTOM > TOP) ? (BOTTOM - TOP) : (BOTTOM - TOP + 360.0);  // ~98.5 deg of travel
         }
 
         // Wheel and drive dimensions

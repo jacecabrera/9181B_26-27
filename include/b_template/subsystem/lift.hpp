@@ -13,7 +13,7 @@ public:
     void up();      // call while "up" is held; stops at TOP
     void down();    // call while "down" is held; stops at BOTTOM
     void stop();    // brake hold
-    double angle() const;   // raw sensor degrees, NaN on error
+    double angle() const;   // degrees above the bottom (0 = bottom, RANGE = top), NaN on error
 
 private:
     pros::MotorGroup lift_motors;

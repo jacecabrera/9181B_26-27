@@ -8,16 +8,17 @@ namespace b_template {
 namespace subsystem {
 
 namespace {
-    // Phase 1: the motors are told a SPEED (rpm of the cartridge: +-100 for red) and the
-    // motor's own velocity loop holds it under load. The sensor only enforces the end stops.
+    // The motors are told a SPEED (rpm of the cartridge: +-100 for red) and the motor's own
+    // velocity loop holds it under load. The sensor only enforces the end stops.
     constexpr int    JOG_RPM = 60;
 
     // Degrees of safety room inside each hard stop. Lower it once you see how far the lift
     // actually coasts after the cutoff at JOG_RPM.
     constexpr double MARGIN = 3.0;
 
-    constexpr double LOWER_LIMIT = lc::BOTTOM + MARGIN;   // down() stops here (protects gears)
-    constexpr double UPPER_LIMIT = lc::TOP - MARGIN;      // up() stops here (protects motors)
+    // Positions are degrees ABOVE THE BOTTOM: 0 at the bottom stop, RANGE at the top stop.
+    constexpr double LOWER_LIMIT = MARGIN;                // down() stops here (protects gears)
+    constexpr double UPPER_LIMIT = lc::RANGE - MARGIN;    // up() stops here (protects motors)
 }
 
 Lift::Lift()
@@ -32,10 +33,12 @@ void Lift::init() {
 double Lift::angle() const {
     const std::int32_t cd = rot.get_angle();
     if (cd == PROS_ERR) return std::nan("");
-    double a = cd / 100.0;
-    // If the arm ever dips below 0 deg the sensor wraps to ~359; treat that as "below the bottom"
-    if (a > 0.5 * (lc::TOP + lc::BOTTOM + 360.0)) a -= 360.0;
-    return a;
+    // The raw angle falls as the lift rises, and it wraps at 0/360 mid-travel, so measure how
+    // far it has moved from the bottom reading and fold the result into (-180, 180].
+    double p = lc::BOTTOM - cd / 100.0;
+    while (p >   180.0) p -= 360.0;
+    while (p <= -180.0) p += 360.0;
+    return p;                                             // 0 = bottom, RANGE = top
 }
 
 void Lift::up() {
