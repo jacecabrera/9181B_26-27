@@ -8,7 +8,7 @@ namespace b_template {
         namespace lift {
             inline constexpr int    ROT_PORT = 1;
             inline constexpr double BOTTOM = 34.54;
-            inline constexpr double TOP    = 301.5;
+            inline constexpr double TOP    = 296;
         }
 
         // Wheel and drive dimensions

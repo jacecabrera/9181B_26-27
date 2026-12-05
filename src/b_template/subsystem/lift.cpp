@@ -8,9 +8,13 @@ namespace b_template {
 namespace subsystem {
 
 namespace {
-    // Degrees of safety room inside each hard stop. The motors keep coasting a bit
-    // after the cutoff, so this must be bigger than that overshoot.
-    constexpr double MARGIN = 5.0;
+    // Phase 1: the motors are told a SPEED (rpm of the cartridge: +-100 for red) and the
+    // motor's own velocity loop holds it under load. The sensor only enforces the end stops.
+    constexpr int    JOG_RPM = 60;
+
+    // Degrees of safety room inside each hard stop. Lower it once you see how far the lift
+    // actually coasts after the cutoff at JOG_RPM.
+    constexpr double MARGIN = 3.0;
 
     constexpr double LOWER_LIMIT = lc::BOTTOM + MARGIN;   // down() stops here (protects gears)
     constexpr double UPPER_LIMIT = lc::TOP - MARGIN;      // up() stops here (protects motors)
@@ -22,6 +26,7 @@ Lift::Lift()
 
 void Lift::init() {
     lift_motors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+    rot.set_data_rate(5);
 }
 
 double Lift::angle() const {
@@ -36,13 +41,13 @@ double Lift::angle() const {
 void Lift::up() {
     const double a = angle();
     if (std::isnan(a) || a >= UPPER_LIMIT) { stop(); return; }   // sensor fault also stops it
-    lift_motors.move_voltage(12000);
+    lift_motors.move_velocity(JOG_RPM);
 }
 
 void Lift::down() {
     const double a = angle();
     if (std::isnan(a) || a <= LOWER_LIMIT) { stop(); return; }
-    lift_motors.move_voltage(-8000);
+    lift_motors.move_velocity(-JOG_RPM);
 }
 
 void Lift::stop() { lift_motors.brake(); }
