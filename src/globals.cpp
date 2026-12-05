@@ -11,6 +11,5 @@ pros::Imu imu(5);
 //Subsystems & Chassis Control
 HeadingHoldSystem heading_hold;
 b_template::subsystem::Lift lift;
-b_template::subsystem::Claw claw(20);
+b_template::subsystem::Claw claw(13);
 b_template::chassis::Chassis drive_chassis(left_mg, right_mg, imu);
-
