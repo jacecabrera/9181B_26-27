@@ -22,7 +22,7 @@ void initialize() {
     left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     claw.init();
-    lift.init();                         // robot must start with the lift fully down
+    lift.init();                         // brake-hold on; robot should start with the lift down
     if (imu.reset(true) == PROS_ERR) {   // blocks ~2 s, keep the robot still
         master.rumble("---");
         master.set_text(0, 0, "IMU FAILED");
@@ -84,9 +84,6 @@ void opcontrol() {
     left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 
-    constexpr double JOG = 1.5;          // lift degrees per 10 ms loop
-    bool lift_jogging = false;
-
     while (true) {
         heading_hold.update(master, left_mg, right_mg, imu);
 
@@ -98,12 +95,20 @@ void opcontrol() {
             claw.stop();
         }
 
+        static std::uint32_t last_dbg = 0;
+        if (pros::millis() - last_dbg > 250) {
+            last_dbg = pros::millis();
+            char buf[40];
+            std::snprintf(buf, sizeof buf, "lift %.1f", lift.angle());
+            master.set_text(1, 0, buf);
+        }
+
         if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
-            lift.jog(+JOG);  lift_jogging = true;
+            lift.up();
         } else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-            lift.jog(-JOG);  lift_jogging = true;
-        } else if (lift_jogging) {
-            lift.hold();     lift_jogging = false;   // freeze at wherever it was released
+            lift.down();
+        } else {
+            lift.stop();
         }
 
         pros::delay(10);

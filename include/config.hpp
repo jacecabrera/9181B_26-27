@@ -4,22 +4,11 @@
 // All measurements are denoted in inches (usually)
 namespace b_template {
     namespace config {
-        // Lift (positions are lift degrees; 0 = fully down)
+        // Lift: raw rotation sensor angles (deg)
         namespace lift {
-            inline constexpr int    ROT_PORT = 1;      // TODO: your rotation sensor port, negative if it reads backwards (0 fails the build on purpose)
-            inline constexpr double ZERO_DEG = 0.0;    // TODO: sensor angle (deg) with the lift fully down
-            inline constexpr double MIN_DEG  = 0.0;
-            inline constexpr double MAX_DEG  = 100.0;  // TODO: measure the top
-
-            inline constexpr double kP = 100.0;        // placeholder, tune
-            inline constexpr double kD = 8.0;          // placeholder, tune
-            inline constexpr double kG = 1200.0;       // TODO: measure (step 8)
-
-            inline constexpr double V_MAX = 120.0;     // deg/s, setpoint speed limit
-
-            inline constexpr double PRESET_DOWN  = 0.0;
-            inline constexpr double PRESET_CLEAR = 20.0;  // TODO: replaces the old 280 ms raise
-            // Pivoting arm only: inline constexpr double ZERO_ABOVE_HORIZONTAL_DEG = 0.0;
+            inline constexpr int    ROT_PORT = 1;
+            inline constexpr double BOTTOM = 34.54;
+            inline constexpr double TOP    = 301.5;
         }
 
         // Wheel and drive dimensions
