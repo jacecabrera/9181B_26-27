@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <algorithm>
 
+void toggle_update(pros::Controller& controller);
 /**
  * Runs initialization code. This occurs as soon as the program is started.
  *
@@ -111,6 +112,7 @@ void opcontrol() {
             lift.stop();
         }
 
+        toggle_update(master);
         pros::delay(10);
     }
 }

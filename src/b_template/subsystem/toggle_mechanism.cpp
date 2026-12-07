@@ -1,0 +1,20 @@
+#include "main.h"
+
+
+// change port later
+static pros::Motor toggle_motor(9);
+
+// Max speed in RPM for the green (18:1) cartridge.
+static constexpr int MAX_VELOCITY = 200;
+
+
+// Hold Up to go forward, hold Down to go backward, release to stop
+void toggle_update(pros::Controller& controller) {
+    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_UP)) {
+        toggle_motor.move_velocity(MAX_VELOCITY);
+    } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
+        toggle_motor.move_velocity(-MAX_VELOCITY);
+    } else {
+        toggle_motor.move_velocity(0);
+    }
+}
