@@ -7,6 +7,7 @@
 #include "b_template/subsystem/lift.hpp"
 #include "b_template/chassis/heading_hold.hpp"
 #include "b_template/subsystem/claw.hpp"
+#include "b_template/util/pid_tuner.hpp"
 #include <cstdlib>
 #include <algorithm>
 
@@ -20,13 +21,18 @@ void toggle_update(pros::Controller& controller);
 
 void initialize() {
     auton_selector_init();               // first, so the screen isn't blank for 2 s
-    left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
-    right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
+    left_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
+    right_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
     claw.init();
     lift.init();                         // brake-hold on; robot should start with the lift down
     if (imu.reset(true) == PROS_ERR) {   // blocks ~2 s, keep the robot still
         master.rumble("---");
         master.set_text(0, 0, "IMU FAILED");
+        std::printf("[init] IMU failed: odometry NOT started\n");
+    } else {
+        // Waits on the IMU, so only start it once the IMU is known good (a missing IMU reports
+        // "calibrating" forever). Does nothing if a tracking-wheel sensor is missing.
+        odometry.start_task();
     }
 }
 
@@ -59,9 +65,12 @@ void competition_initialize() {}
  * from where it left off.
  */
 void autonomous() {
-    left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-    right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+    left_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+    right_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+    odometry.set_pose(0.0, 0.0, 0.0);    // auton starts at the origin, facing +Y
     run_selected_auton();
+    const auto p = odometry.get_pose();
+    std::printf("[auton] end pose x %.2f  y %.2f  theta %.1f\n", p.x, p.y, p.theta);
 
 }
 
@@ -82,10 +91,14 @@ void opcontrol() {
     heading_hold.reset();
     left_mg.tare_position_all();
 
-    left_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
-    right_mg.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
+    left_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
+    right_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
 
     while (true) {
+        // PID tuner (hold X+B, no field connected). While it is open it owns the D-pad, A/B/X/Y
+        // and the controller screen; test moves run inside this call.
+        const bool tuning = b_template::tuner::update(master);
+
         heading_hold.update(master, left_mg, right_mg, imu);
 
         if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
@@ -97,7 +110,7 @@ void opcontrol() {
         }
 
         static std::uint32_t last_dbg = 0;
-        if (pros::millis() - last_dbg > 250) {
+        if (!tuning && pros::millis() - last_dbg > 250) {
             last_dbg = pros::millis();
             char buf[40];
             std::snprintf(buf, sizeof buf, "lift %-9.1f", lift.angle());
@@ -112,7 +125,7 @@ void opcontrol() {
             lift.stop();
         }
 
-        toggle_update(master);
+        if (!tuning) toggle_update(master);   // Up/Down are the tuner's while it is open
         pros::delay(10);
     }
 }

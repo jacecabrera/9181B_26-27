@@ -3,12 +3,14 @@
 #include "main.h"
 #include "globals.hpp"
 #include "config.hpp"
+#include "b_template/util/tuning.hpp"
 
 namespace {
 using namespace b_template;
 
-utils::PIDF drive_pid() { return utils::PIDF(config::LATERAL_kP, config::LATERAL_kI, config::LATERAL_kD, 0.0, 0.0, 200.0, 2000.0); }
-utils::PIDF turn_pid()  { return utils::PIDF(config::ANGULAR_kP, config::ANGULAR_kI, config::ANGULAR_kD, 0.0, 0.0, 15.0, 2000.0); }
+// Built from the live gains (config.hpp defaults, or whatever the PID tuner last set).
+utils::PIDF drive_pid() { return tuning::drive_pid(); }
+utils::PIDF turn_pid()  { return tuning::turn_pid(); }
 }
 // --- Red Routine Implementations ---
 void turn_90(void) {
