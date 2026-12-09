@@ -11,6 +11,17 @@ utils::PIDF drive_pid() { return utils::PIDF(config::LATERAL_kP, config::LATERAL
 utils::PIDF turn_pid()  { return utils::PIDF(config::ANGULAR_kP, config::ANGULAR_kI, config::ANGULAR_kD, 0.0, 0.0, 15.0, 2000.0); }
 }
 // --- Red Routine Implementations ---
+void turn_90(void) {
+    drive_chassis.turn_to_angle(90.0, turn_pid());
+}
+void turn_180(void) {
+    drive_chassis.turn_to_angle(180.0, turn_pid());
+}
+void turn_360(void) {
+    drive_chassis.turn_to_angle(360.0, turn_pid());
+}
+
+
 void run_red_goal_rush(void) {
     pros::delay(1500);
     pros::delay(100);
@@ -65,6 +76,15 @@ void run_skills_speedrun(void) {
 void run_selected_auton(void) {
     switch (selected_auton.routine) {
         // Red cases
+        case AutonRoutine::TURN_90:
+            turn_90();
+            break;
+        case AutonRoutine::TURN_180:
+            turn_180();
+            break;
+        case AutonRoutine::TURN_360:
+            turn_360();
+            break;
         case AutonRoutine::RED_GOAL_RUSH:
             run_red_goal_rush();
             break;

@@ -30,9 +30,9 @@ inline constexpr double LATERAL_kP = 20.0;    // 1333 deg error -> ~5300 mV at s
 inline constexpr double LATERAL_kI = 0.0;
 inline constexpr double LATERAL_kD = 10.0;   // derivative is per 10 ms loop, so it needs to be bigger
 
-inline constexpr double ANGULAR_kP = 80.0;
-inline constexpr double ANGULAR_kI = 0.0;
-inline constexpr double ANGULAR_kD = 400.0;
+inline constexpr double ANGULAR_kP = 90.0;
+inline constexpr double ANGULAR_kI = 1.5;
+inline constexpr double ANGULAR_kD = 290.0;
     }
 
     static_assert(config::WHEEL_DIAMETER > 0.0 && config::GEAR_RATIO > 0.0,

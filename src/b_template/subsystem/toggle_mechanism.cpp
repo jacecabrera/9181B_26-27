@@ -2,7 +2,7 @@
 
 
 // change port later
-static pros::Motor toggle_motor(9);
+static pros::Motor toggle_motor(15);
 
 // Max speed in RPM for the green (18:1) cartridge.
 static constexpr int MAX_VELOCITY = 200;

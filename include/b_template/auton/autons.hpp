@@ -4,6 +4,10 @@
 #include "selector.hpp"
 
 // Main dispatcher called from main.cpp
+void turn_90(void);
+void turn_180(void);
+void turn_360(void);
+
 void run_selected_auton(void);
 
 void run_red_goal_rush(void);
