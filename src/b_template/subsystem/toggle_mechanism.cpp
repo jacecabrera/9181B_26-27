@@ -1,4 +1,5 @@
-#include "main.h"
+#include "b_template/subsystem/toggle_mechanism.hpp"
+#include <algorithm>
 
 
 // change port later
@@ -17,4 +18,20 @@ void toggle_update(pros::Controller& controller) {
     } else {
         toggle_motor.move_velocity(0);
     }
+}
+
+// --- Autons ---
+
+void toggle_spin(int rpm) {
+    toggle_motor.move_velocity(std::clamp(rpm, -MAX_VELOCITY, MAX_VELOCITY));
+}
+
+void toggle_stop() {
+    toggle_motor.move_velocity(0);
+}
+
+void toggle_spin_for(int rpm, std::uint32_t ms) {
+    toggle_spin(rpm);
+    pros::delay(ms);
+    toggle_stop();
 }

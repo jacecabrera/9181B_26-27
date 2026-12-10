@@ -45,6 +45,16 @@ namespace {
     // raise DOWN_CURRENT_MA.
     constexpr std::int32_t FULL_CURRENT_MA = 2500;   // V5 default
     constexpr std::int32_t DOWN_CURRENT_MA = 1500;
+
+    // --- move_to() (autons) ---
+    constexpr double MOVE_TOL = 1.5;   // deg: close enough to the target to stop
+
+    // Speed for `d` degrees left to go: full JOG_RPM far away, then a sqrt ramp down to MIN_RPM
+    // inside SLOW_ZONE (constant deceleration).
+    double approach_rpm(double d, double top_rpm = JOG_RPM) {
+        if (d >= SLOW_ZONE) return top_rpm;
+        return std::max<double>(MIN_RPM, top_rpm * std::sqrt(d / SLOW_ZONE));
+    }
 }
 
 Lift::Lift()
@@ -120,12 +130,37 @@ void Lift::down() {
     if (std::isnan(a) || a <= LOWER_LIMIT) { stop(); return; }
     if (check_jam(Dir::Down, a)) { stop(); return; }
 
-    const double d = a - LOWER_LIMIT;                     // degrees left before the cutoff
-    double rpm = JOG_RPM;
-    if (d < SLOW_ZONE) rpm = std::max<double>(MIN_RPM, JOG_RPM * std::sqrt(d / SLOW_ZONE));
+    const double rpm = approach_rpm(a - LOWER_LIMIT);     // ease onto the bottom cutoff
 
     set_low_current(true);
     lift_motors.move_velocity(-static_cast<int>(std::lround(rpm)));
+}
+
+bool Lift::move_to(double deg, std::uint32_t timeout_ms, int max_rpm) {
+    const double target = std::clamp(deg, LOWER_LIMIT, UPPER_LIMIT);
+    const double top_rpm = (max_rpm > 0) ? std::clamp(max_rpm, MIN_RPM, MAX_RPM) : JOG_RPM;
+    const std::uint32_t start = pros::millis();
+    dir_ = Dir::None;          // always a fresh "press", so the jam check gets its grace period
+    bool reached = false;
+
+    while (pros::millis() - start < timeout_ms) {
+        const double a = angle();
+        if (std::isnan(a)) break;                         // sensor fault: give up and hold
+
+        const double err = target - a;
+        if (std::fabs(err) <= MOVE_TOL) { reached = true; break; }
+
+        const Dir dir = (err > 0) ? Dir::Up : Dir::Down;
+        if (check_jam(dir, a)) break;                     // stalled or skipping: stop pushing
+
+        const int rpm = static_cast<int>(std::lround(approach_rpm(std::fabs(err), top_rpm)));
+        set_low_current(dir == Dir::Down);
+        lift_motors.move_velocity(dir == Dir::Up ? rpm : -rpm);
+        pros::delay(10);
+    }
+
+    stop();
+    return reached;
 }
 
 void Lift::stop() {

@@ -51,7 +51,9 @@ struct HeadingHoldSystem {
 }
 
 
-    void update(pros::Controller& master, pros::MotorGroup& left_mg, pros::MotorGroup& right_mg, pros::Imu& imu) {
+    // speed_scale (0-1) caps the final motor power, e.g. to slow the drive while the lift is up.
+    void update(pros::Controller& master, pros::MotorGroup& left_mg, pros::MotorGroup& right_mg, pros::Imu& imu,
+                double speed_scale = 1.0) {
 
         int throttle = master.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y); // Reads vertical position of left joystick
         int turn = master.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);    // Reads horizontal position of right joystick
@@ -59,9 +61,12 @@ struct HeadingHoldSystem {
         const double error_deadband = 1.0;
         const std::uint32_t latch_delay_ms = 20; // Temporarily increase to ~600 when measuring spin-down on the floor
 
+        // Scaling happens here, after mixing, so turns and heading corrections keep their
+        // proportions and the ramp state (forward_command) is unaffected.
+        speed_scale = std::clamp(speed_scale, 0.0, 1.0);
         auto drive_raw = [&](int lp, int rp) {
-            left_mg.move(std::clamp(lp, -127, 127));
-            right_mg.move(std::clamp(rp, -127, 127));
+            left_mg.move(std::lround(std::clamp(lp, -127, 127) * speed_scale));
+            right_mg.move(std::lround(std::clamp(rp, -127, 127) * speed_scale));
         };
 
         // Same saturation handling as the heading hold mixing below: if one side would

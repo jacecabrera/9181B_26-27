@@ -4,45 +4,38 @@
 #include "globals.hpp"
 #include "config.hpp"
 #include "b_template/util/tuning.hpp"
+#include "b_template/subsystem/toggle_mechanism.hpp"
 
-namespace {
-using namespace b_template;
-
-// Built from the live gains (config.hpp defaults, or whatever the PID tuner last set).
-utils::PIDF drive_pid() { return tuning::drive_pid(); }
-utils::PIDF turn_pid()  { return tuning::turn_pid(); }
-}
+// Moves use the live gains (config.hpp defaults, or whatever the PID tuner last set).
+// Options go in braces, in the order DriveOptions / TurnOptions declares them:
+//   drive_chassis.drive_distance(24);                                    // defaults
+//   drive_chassis.drive_distance(24, {.timeout_ms = 2000, .max_mv = 8000});
+//   drive_chassis.turn_to_angle(90, {.min_mv = 4000, .early_exit = 5});  // chain into the next move
+//   drive_chassis.swing_to_angle(45, b_template::chassis::Side::Left);
+// End every chain with a normal (non-early-exit) move, or the robot keeps driving.
 // --- Red Routine Implementations ---
 void turn_90(void) {
-    drive_chassis.turn_to_angle(90.0, turn_pid());
+    drive_chassis.turn_to_angle(90.0);
 }
 void turn_180(void) {
-    drive_chassis.turn_to_angle(180.0, turn_pid());
+    drive_chassis.turn_to_angle(180.0);
 }
 void turn_360(void) {
-    drive_chassis.turn_to_angle(360.0, turn_pid());
+    drive_chassis.turn_to_angle(360.0);
 }
 
 
 void run_red_goal_rush(void) {
-    pros::delay(1500);
-    pros::delay(100);
-    claw.spin(127);
-    pros::delay(800);
-    drive_chassis.drive_distance(-12.1, drive_pid(), 3000);
-    claw.stop();
-    pros::delay(400);
-    pros::delay(150);
-    claw.spin(-127); pros::delay(350); claw.stop();
-    drive_chassis.drive_distance(28, drive_pid(), 1100);
-    drive_chassis.drive_distance(-5, drive_pid(), 1000);
-    drive_chassis.drive_distance(10, drive_pid(), 1100);
+    //lift.move_to(35);
+    //pros::delay(1500);
+    drive_chassis.drive_distance(16, {.timeout_ms = 3000});
+    drive_chassis.turn_to_angle(90.0);
 }
 
 
 void run_red_safe_wp(void) {
-    //drive_chassis.drive_distance(24.0, drive_pid());
-    drive_chassis.turn_to_angle(90.0, turn_pid());
+    //drive_chassis.drive_distance(24.0);
+    drive_chassis.turn_to_angle(90.0);
     claw.spin(127); pros::delay(400); claw.stop();
 }
 

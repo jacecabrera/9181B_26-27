@@ -4,14 +4,16 @@
 #include "b_template/auton/autons.hpp"
 
 #include "globals.hpp"
+#include "config.hpp"
 #include "b_template/subsystem/lift.hpp"
 #include "b_template/chassis/heading_hold.hpp"
 #include "b_template/subsystem/claw.hpp"
 #include "b_template/util/pid_tuner.hpp"
 #include <cstdlib>
 #include <algorithm>
+#include <cmath>
 
-void toggle_update(pros::Controller& controller);
+#include "b_template/subsystem/toggle_mechanism.hpp"
 /**
  * Runs initialization code. This occurs as soon as the program is started.
  *
@@ -34,6 +36,13 @@ void initialize() {
         // "calibrating" forever). Does nothing if a tracking-wheel sensor is missing.
         odometry.start_task();
     }
+    // drive_distance measures with the vertical tracking wheel (falls back to motors if it fails).
+    drive_chassis.set_tracking_wheel(&odom_vert, b_template::config::Y_ODOM_DIAMETER,
+                                     b_template::config::Y_ODOM_CENTER_OFFSET);
+    // Default is 10 ms, the same as the drive loop, so some loops saw no change and the next
+    // saw double: that made the drive's D term noisy. 5 ms is the fastest the sensor allows.
+    odom_vert.set_data_rate(5);
+    odom_horiz.set_data_rate(5);
 }
 
 /**
@@ -68,6 +77,7 @@ void autonomous() {
     left_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
     right_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
     odometry.set_pose(0.0, 0.0, 0.0);    // auton starts at the origin, facing +Y
+    imu.set_heading(0.0);                // turn_to_angle() angles are from the auton start pose
     run_selected_auton();
     const auto p = odometry.get_pose();
     std::printf("[auton] end pose x %.2f  y %.2f  theta %.1f\n", p.x, p.y, p.theta);
@@ -99,7 +109,13 @@ void opcontrol() {
         // and the controller screen; test moves run inside this call.
         const bool tuning = b_template::tuner::update(master);
 
-        heading_hold.update(master, left_mg, right_mg, imu);
+        // Slow the drive as the lift rises (100% at the bottom -> DRIVE_SCALE_AT_TOP at the top).
+        namespace lc = b_template::config::lift;
+        const double lift_frac = lift.angle() / lc::RANGE;   // NaN if the sensor can't be read
+        const double drive_scale = std::isnan(lift_frac)
+            ? lc::DRIVE_SCALE_AT_TOP
+            : 1.0 - (1.0 - lc::DRIVE_SCALE_AT_TOP) * std::clamp(lift_frac, 0.0, 1.0);
+        heading_hold.update(master, left_mg, right_mg, imu, drive_scale);
 
         if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
             claw.spin(127);

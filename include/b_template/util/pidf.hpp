@@ -35,6 +35,15 @@ double get_integral() const { return integral; }
     double compute_error(double err, double target_vel = 0.0);
 
     /**
+     * @brief Per-SECOND PID step on an error, used by the chassis moves.
+     * kP: output per unit of error. kI: output per (unit * second). kD: output per (unit / second).
+     * The integral only builds inside starti (if set), is cleared when the error changes sign,
+     * stops building while the output is saturated (see set_output_limit), and is capped at max_i.
+     * The first call after reset() has no D term (no previous error yet).
+     */
+    double update(double err, double dt);
+
+    /**
      * @brief Resets accumulated error, integral, and derivative states.
      */
     void reset();

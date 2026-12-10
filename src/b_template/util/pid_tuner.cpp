@@ -12,8 +12,8 @@ namespace {
     // ---- Test moves -------------------------------------------------------------------------
     constexpr double TEST_INCHES = 24.0;
     constexpr double TEST_DEGREES = 90.0;
-    constexpr double TEST_DRIVE_TIMEOUT_MS = 3000;
-    constexpr double TEST_TURN_TIMEOUT_MS = 2000;
+    constexpr std::uint32_t TEST_DRIVE_TIMEOUT_MS = 3000;
+    constexpr std::uint32_t TEST_TURN_TIMEOUT_MS = 2000;
 
     // ---- Buttons ----------------------------------------------------------------------------
     constexpr std::uint32_t COMBO_MS = 500;        // hold X+B this long to open / close
@@ -21,8 +21,8 @@ namespace {
     constexpr std::uint32_t REPEAT_EVERY_MS = 80;  // ...repeat this often
     constexpr std::uint32_t SCREEN_GAP_MS = 55;    // controller drops text sent faster than 50 ms
 
-    enum Set { DRIVE, TURN, HEAD, HOLD, SET_COUNT };
-    const char* const SET_NAMES[SET_COUNT] = {"DRIVE", "TURN", "HEAD", "HOLD"};
+    enum Set { DRIVE, TURN, SWING, HEAD, HOLD, SET_COUNT };
+    const char* const SET_NAMES[SET_COUNT] = {"DRIVE", "TURN", "SWING", "HEAD", "HOLD"};
 
     struct Param {
         const char* name;
@@ -34,19 +34,24 @@ namespace {
     int params_of(Set s, Param out[3]) {
         switch (s) {
             case DRIVE:
-                out[0] = {"kP", &tuning::drive.kP, 1.0};
-                out[1] = {"kI", &tuning::drive.kI, 0.01};
-                out[2] = {"kD", &tuning::drive.kD, 1.0};
+                out[0] = {"kP", &tuning::drive.kP, 10.0};    // mV per inch
+                out[1] = {"kI", &tuning::drive.kI, 5.0};
+                out[2] = {"kD", &tuning::drive.kD, 2.0};     // mV per in/s
                 return 3;
             case TURN:
-                out[0] = {"kP", &tuning::turn.kP, 1.0};
-                out[1] = {"kI", &tuning::turn.kI, 0.05};
-                out[2] = {"kD", &tuning::turn.kD, 5.0};
+                out[0] = {"kP", &tuning::turn.kP, 1.0};      // mV per degree
+                out[1] = {"kI", &tuning::turn.kI, 5.0};
+                out[2] = {"kD", &tuning::turn.kD, 0.1};      // mV per deg/s
+                return 3;
+            case SWING:
+                out[0] = {"kP", &tuning::swing.kP, 2.0};
+                out[1] = {"kI", &tuning::swing.kI, 5.0};
+                out[2] = {"kD", &tuning::swing.kD, 0.2};
                 return 3;
             case HEAD:
                 out[0] = {"kP", &tuning::heading.kP, 5.0};
-                out[1] = {"kI", &tuning::heading.kI, 0.1};
-                out[2] = {"kD", &tuning::heading.kD, 50.0};
+                out[1] = {"kI", &tuning::heading.kI, 5.0};
+                out[2] = {"kD", &tuning::heading.kD, 0.5};
                 return 3;
             case HOLD:
             default:
@@ -118,6 +123,9 @@ namespace {
         std::printf("inline constexpr double ANGULAR_kP = %.3f;\n", tuning::turn.kP);
         std::printf("inline constexpr double ANGULAR_kI = %.3f;\n", tuning::turn.kI);
         std::printf("inline constexpr double ANGULAR_kD = %.3f;\n\n", tuning::turn.kD);
+        std::printf("inline constexpr double SWING_kP = %.3f;\n", tuning::swing.kP);
+        std::printf("inline constexpr double SWING_kI = %.3f;\n", tuning::swing.kI);
+        std::printf("inline constexpr double SWING_kD = %.3f;\n\n", tuning::swing.kD);
         std::printf("inline constexpr double HEADING_kP = %.3f;\n", tuning::heading.kP);
         std::printf("inline constexpr double HEADING_kI = %.3f;\n", tuning::heading.kI);
         std::printf("inline constexpr double HEADING_kD = %.3f;\n", tuning::heading.kD);
@@ -143,8 +151,9 @@ namespace {
             std::snprintf(want[2], sizeof want[2], "h%.1f/%.1f %lu", last.max_heading_error,
                           last.final_heading_error, (unsigned long)last.time_ms);
         } else {
-            std::snprintf(want[2], sizeof want[2], "e%.2f o%.2f %lu", last.final_error, last.overshoot,
-                          (unsigned long)last.time_ms);
+            // exit code + time, then final error and overshoot (in or deg)
+            std::snprintf(want[2], sizeof want[2], "%s%lu e%.1f o%.1f", chassis::exit_code(last.exit),
+                          (unsigned long)last.time_ms, last.final_error, last.overshoot);
         }
         // Pad to the 15-character screen width so old characters get overwritten.
         for (auto& line : want) {
@@ -215,16 +224,26 @@ namespace {
         if (set == TURN) {
             const double target = std::fmod(imu.get_heading() + sign * TEST_DEGREES + 360.0, 360.0);
             std::printf("[tuner] test: turn %+.0f deg (to %.1f)\n", sign * TEST_DEGREES, target);
-            last = drive_chassis.turn_to_angle(target, tuning::turn_pid(), TEST_TURN_TIMEOUT_MS);
-            std::printf("[tuner]   final err %.2f deg | overshoot %.2f deg | %lu ms | %s\n",
-                        last.final_error, last.overshoot, (unsigned long)last.time_ms,
-                        last.settled ? "settled" : "TIMED OUT");
+            last = drive_chassis.turn_to_angle(target, {.timeout_ms = TEST_TURN_TIMEOUT_MS});
+            std::printf("[tuner]   %s | final err %.2f deg | overshoot %.2f deg | %lu ms\n",
+                        chassis::exit_code(last.exit), last.final_error, last.overshoot,
+                        (unsigned long)last.time_ms);
+        } else if (set == SWING) {
+            // A: left side drives, clockwise. B: right side drives, counter-clockwise.
+            const double target = std::fmod(imu.get_heading() + sign * TEST_DEGREES + 360.0, 360.0);
+            const chassis::Side side = (sign > 0) ? chassis::Side::Left : chassis::Side::Right;
+            std::printf("[tuner] test: swing %+.0f deg on the %s side (to %.1f)\n", sign * TEST_DEGREES,
+                        sign > 0 ? "left" : "right", target);
+            last = drive_chassis.swing_to_angle(target, side);
+            std::printf("[tuner]   %s | final err %.2f deg | overshoot %.2f deg | %lu ms\n",
+                        chassis::exit_code(last.exit), last.final_error, last.overshoot,
+                        (unsigned long)last.time_ms);
         } else {
             std::printf("[tuner] test: drive %+.0f in\n", sign * TEST_INCHES);
-            last = drive_chassis.drive_distance(sign * TEST_INCHES, tuning::drive_pid(), TEST_DRIVE_TIMEOUT_MS);
-            std::printf("[tuner]   final err %.2f in | overshoot %.2f in | heading max %.2f end %.2f deg | %lu ms | %s\n",
-                        last.final_error, last.overshoot, last.max_heading_error, last.final_heading_error,
-                        (unsigned long)last.time_ms, last.settled ? "settled" : "TIMED OUT");
+            last = drive_chassis.drive_distance(sign * TEST_INCHES, {.timeout_ms = TEST_DRIVE_TIMEOUT_MS});
+            std::printf("[tuner]   %s | final err %.2f in | overshoot %.2f in | heading max %.2f end %.2f deg | %lu ms\n",
+                        chassis::exit_code(last.exit), last.final_error, last.overshoot,
+                        last.max_heading_error, last.final_heading_error, (unsigned long)last.time_ms);
         }
         const chassis::pose after = odometry.get_pose();
         std::printf("[tuner]   odom (%.2f, %.2f, %.1f) -> (%.2f, %.2f, %.1f)\n",

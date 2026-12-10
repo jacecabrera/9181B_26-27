@@ -63,6 +63,33 @@ double PIDF::compute_error(double err, double target_vel) {
     return feedback + feedforward;
 }
 
+double PIDF::update(double err, double dt) {
+    if (!(dt > 0.0)) dt = 0.01;
+
+    if (primed) {
+        const double raw = (err - prev_error) / dt;
+        d_filt = d_alpha * raw + (1.0 - d_alpha) * d_filt;
+    } else {
+        d_filt = 0.0;
+    }
+    derivative = d_filt;
+
+    if (primed && ((err > 0.0) != (prev_error > 0.0))) integral = 0.0;   // crossed the target
+    error = err;
+    prev_error = err;
+    primed = true;
+
+    const double unsat = err * kP + integral * kI + derivative * kD + kG;
+    const bool saturated = out_limit > 0.0 && std::fabs(unsat) >= out_limit
+                           && ((unsat > 0.0) == (err > 0.0));
+
+    if (kI == 0.0 || (starti > 0.0 && std::fabs(err) >= starti)) integral = 0.0;
+    else if (!saturated) integral += err * dt;
+    if (max_i > 0.0) integral = std::clamp(integral, -max_i, max_i);
+
+    return err * kP + integral * kI + derivative * kD + kG;
+}
+
 void PIDF::reset() {
     error = 0.0;
     prev_error = 0.0;
