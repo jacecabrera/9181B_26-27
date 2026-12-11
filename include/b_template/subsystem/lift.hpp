@@ -10,8 +10,10 @@ namespace subsystem {
 class Lift {
 public:
     Lift();
-    void init();
-    void up();      // call while "up" is held; stops at TOP or if the lift jams
+    // Call once from initialize(). Re-zeroes the bottom if the lift reads near it; returns
+    // false (lift not near the bottom, or sensor unreadable) so the caller can warn.
+    bool init();
+    void up();      // call while "up" is held; slows near TOP, stops there or if the lift jams
     void down();    // call while "down" is held; slows near BOTTOM, stops there or if the lift jams
     void stop();    // brake hold (full current)
 
@@ -34,6 +36,7 @@ private:
 
     pros::MotorGroup lift_motors;
     pros::Rotation   rot;
+    double           bottom_raw_;             // raw angle at the bottom stop (config, or re-zeroed)
 
     Dir           dir_ = Dir::None;
     std::uint32_t last_call_ms_ = 0;      // last up()/down() call, to detect a new press

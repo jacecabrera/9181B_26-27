@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 
 namespace b_template {
 namespace chassis {
@@ -76,7 +77,7 @@ void odom::stop_task() {
     }
 }
 
-void odom::start_task() {
+bool odom::start_task() {
     while (imu_.is_calibrating()) {
         pros::delay(10);
     }
@@ -84,23 +85,29 @@ void odom::start_task() {
     MutexGuard lock(pose_mutex_);
 
     if (task_) {
-        return;
+        return true;
     }
 
     if (!std::isfinite(vert_d_) || !std::isfinite(horiz_d_) ||
         vert_d_ <= 0.0 || horiz_d_ <= 0.0 ||
         !std::isfinite(vert_offset_) || !std::isfinite(horiz_offset_)) {
-        return;
+        std::printf("[odom] NOT started: bad wheel diameter/offset in config\n");
+        return false;
     }
 
-    if (vert_.reset_position() == PROS_ERR ||
-        horiz_.reset_position() == PROS_ERR) {
-        return;
+    if (vert_.reset_position() == PROS_ERR) {
+        std::printf("[odom] NOT started: vertical tracking wheel (port %d) not readable\n", vert_.get_port());
+        return false;
+    }
+    if (horiz_.reset_position() == PROS_ERR) {
+        std::printf("[odom] NOT started: horizontal tracking wheel (port %d) not readable\n", horiz_.get_port());
+        return false;
     }
 
     const double heading_deg = imu_.get_rotation();
     if (!valid_imu_reading(heading_deg)) {
-        return;
+        std::printf("[odom] NOT started: IMU not readable\n");
+        return false;
     }
 
     if (!pose_was_set_) {
@@ -118,6 +125,7 @@ void odom::start_task() {
             pros::delay(10);
         }
     });
+    return true;
 }
 
 void odom::update() {
@@ -183,7 +191,11 @@ void odom::set_pose(double x, double y, double theta_deg) {
 
     MutexGuard lock(pose_mutex_);
 
-    if (imu_.set_rotation(theta_deg) == PROS_ERR) {
+    // Turns use get_heading() and odometry uses get_rotation(): the IMU keeps a separate
+    // offset for each, so set both or they disagree.
+    const double heading = std::fmod(std::fmod(theta_deg, 360.0) + 360.0, 360.0);
+    if (imu_.set_rotation(theta_deg) == PROS_ERR || imu_.set_heading(heading) == PROS_ERR) {
+        std::printf("[odom] set_pose: IMU write failed, pose unchanged\n");
         return;
     }
 

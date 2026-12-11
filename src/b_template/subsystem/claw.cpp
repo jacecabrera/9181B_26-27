@@ -10,8 +10,8 @@ void Claw::init() {
     claw_motor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 }
 
-void Claw::spin(int voltage) {
-    claw_motor.move(voltage);
+void Claw::spin(int power) {
+    claw_motor.move(power);
 }
 
 void Claw::stop() {

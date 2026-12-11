@@ -19,9 +19,17 @@ static lv_obj_t * skills_display_lbl;
 // Bottom status label
 static lv_obj_t * status_label;
 
-// Selection indices
-static int red_index = 0;
-static int blue_index = 0;
+// Index of `r` in a routine list (0 if missing).
+template <std::size_t N>
+static constexpr int index_of(const AutonRoutineInfo (&list)[N], AutonRoutine r) {
+    for (std::size_t i = 0; i < N; ++i) if (list[i].routine == r) return static_cast<int>(i);
+    return 0;
+}
+
+// Selection indices. Red and blue default to Do Nothing, so a robot nobody set up on the
+// brain stays still instead of running whatever is first in the list.
+static int red_index = index_of(RED_ROUTINES, AutonRoutine::RED_DO_NOTHING);
+static int blue_index = index_of(BLUE_ROUTINES, AutonRoutine::BLUE_DO_NOTHING);
 static int skills_index = 0;
 
 // Forward declarations

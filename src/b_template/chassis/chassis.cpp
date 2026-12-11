@@ -71,8 +71,11 @@ namespace {
             large_ms_ = (large_on && abs_err < c_.large_error) ? large_ms_ + LOOP_MS : 0;
             if (large_on && large_ms_ >= c_.large_ms) { why = ExitReason::LargeWindow; return true; }
 
+            // Stalled = stopped OUTSIDE the large window, so a robot resting just short of the
+            // target is left to the large-window exit instead of being called stuck.
             const bool stall_on = c_.stall_ms > 0;
-            stall_ms_ = (stall_on && slow && !in_small) ? stall_ms_ + LOOP_MS : 0;
+            const bool outside = large_on ? abs_err >= c_.large_error : !in_small;
+            stall_ms_ = (stall_on && slow && outside) ? stall_ms_ + LOOP_MS : 0;
             if (stall_on && stall_ms_ >= c_.stall_ms) { why = ExitReason::Stalled; return true; }
             return false;
         }
@@ -274,14 +277,22 @@ MoveResult Chassis::drive_distance(double target_inches, DriveOptions opt) {
 }
 
 MoveResult Chassis::turn_to_angle(double target_heading, TurnOptions opt) {
-    return run_turn(target_heading, TurnMode::Point, opt);
+    return run_turn(target_heading, false, TurnMode::Point, opt);
+}
+
+MoveResult Chassis::turn_by(double degrees, TurnOptions opt) {
+    return run_turn(degrees, true, TurnMode::Point, opt);
 }
 
 MoveResult Chassis::swing_to_angle(double target_heading, Side moving, TurnOptions opt) {
-    return run_turn(target_heading, moving == Side::Left ? TurnMode::SwingLeft : TurnMode::SwingRight, opt);
+    return run_turn(target_heading, false, moving == Side::Left ? TurnMode::SwingLeft : TurnMode::SwingRight, opt);
 }
 
-MoveResult Chassis::run_turn(double target_heading, TurnMode mode, const TurnOptions& opt) {
+MoveResult Chassis::swing_by(double degrees, Side moving, TurnOptions opt) {
+    return run_turn(degrees, true, moving == Side::Left ? TurnMode::SwingLeft : TurnMode::SwingRight, opt);
+}
+
+MoveResult Chassis::run_turn(double target, bool relative, TurnMode mode, const TurnOptions& opt) {
     const bool swing = mode != TurnMode::Point;
     utils::PIDF pid = swing ? tuning::swing_pid() : tuning::turn_pid();
     pid.reset();
@@ -305,13 +316,29 @@ MoveResult Chassis::run_turn(double target_heading, TurnMode mode, const TurnOpt
     double first_sign = 0.0;
     double err = 0.0;
 
+    // Relative turns: aim at a point on the UNWRAPPED rotation, so 360 and beyond work and
+    // the direction is the one asked for. The heading it ends on is kept for chaining.
+    const double start_rot = imu.get_rotation();
+    const double start_heading = imu.get_heading();
+    if (relative && (!std::isfinite(start_rot) || start_rot == PROS_ERR_F ||
+                     !std::isfinite(start_heading) || start_heading == PROS_ERR_F)) {
+        res.exit = ExitReason::SensorFault;
+        if (held) held->set_brake_mode_all(held_mode);
+        std::printf("[turn] IMU not readable: turn skipped\n");
+        return res;
+    }
+    const double target_rot = start_rot + target;
+    const double target_heading = relative
+        ? std::fmod(std::fmod(start_heading + target, 360.0) + 360.0, 360.0)
+        : target;
+
     while (pros::millis() - start < opt.timeout_ms) {
-        const double heading = imu.get_heading();
-        const double rate = imu.get_gyro_rate().z;    // deg/s
+        const double heading = relative ? imu.get_rotation() : imu.get_heading();
+        const double rate = imu.get_gyro_rate().z;    // deg/s (only its size is used)
         if (!std::isfinite(heading) || !std::isfinite(rate) ||
             heading == PROS_ERR_F || rate == PROS_ERR_F) { res.exit = ExitReason::SensorFault; break; }
 
-        err = wrap180(target_heading - heading);
+        err = relative ? target_rot - heading : wrap180(target - heading);
         if (first_sign == 0.0 && err != 0.0) first_sign = (err > 0.0) ? 1.0 : -1.0;
         res.overshoot = std::max(res.overshoot, -first_sign * err);
 

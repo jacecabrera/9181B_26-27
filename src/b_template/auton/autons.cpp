@@ -12,24 +12,21 @@
 //   drive_chassis.drive_distance(24, {.timeout_ms = 2000, .max_mv = 8000});
 //   drive_chassis.turn_to_angle(90, {.min_mv = 4000, .early_exit = 5});  // chain into the next move
 //   drive_chassis.swing_to_angle(45, b_template::chassis::Side::Left);
+//   drive_chassis.turn_by(-135);    // relative turn, any size, direction as given
 // End every chain with a normal (non-early-exit) move, or the robot keeps driving.
 // --- Red Routine Implementations ---
 void turn_90(void) {
     drive_chassis.turn_to_angle(90.0);
 }
 void turn_180(void) {
-    drive_chassis.turn_to_angle(180.0);
+    drive_chassis.turn_by(180.0);    // relative: always clockwise
 }
 void turn_360(void) {
-    drive_chassis.turn_to_angle(360.0);
+    drive_chassis.turn_by(360.0);    // a full turn (turn_to_angle(360) would not move)
 }
 
 
 void run_red_goal_rush(void) {
-    //lift.move_to(35);
-    //pros::delay(1500);
-    drive_chassis.drive_distance(16, {.timeout_ms = 3000});
-    drive_chassis.turn_to_angle(90.0);
 }
 
 
@@ -43,6 +40,27 @@ void run_red_elims(void) {
 }
 
 void run_red_do_nothing(void) {
+    drive_chassis.drive_distance(2, {.timeout_ms = 3000});
+    pros::delay(1000);
+    lift.move_to(15);
+    toggle_spin(-127);
+    pros::delay(1000);
+    toggle_stop();
+    lift.move_to(25);
+    drive_chassis.drive_distance(14, {.timeout_ms = 3000});
+    drive_chassis.turn_to_angle(90.0);
+    drive_chassis.drive_distance(12, {.timeout_ms = 3000});
+    pros::delay(100);
+    lift.move_to(0);
+    claw.spin(-127);
+    pros::delay(100);
+    drive_chassis.drive_distance(-15, {.timeout_ms = 3000});
+    claw.stop();
+    drive_chassis.turn_to_angle(40.0);
+    claw.spin(127);
+    drive_chassis.drive_distance(13, {.timeout_ms = 2000, .min_mv = 8000, .early_exit = 1});
+    drive_chassis.drive_distance(14,  {.timeout_ms = 1500, .max_mv = 2000});
+    claw.stop();
 }
 
 // --- Blue Routine Implementations ---

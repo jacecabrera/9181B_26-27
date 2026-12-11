@@ -2,6 +2,7 @@
 #include "config.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace lc = b_template::config::lift;
 
@@ -21,10 +22,10 @@ namespace {
     constexpr double LOWER_LIMIT = MARGIN;                // down() stops here (protects gears)
     constexpr double UPPER_LIMIT = lc::RANGE - MARGIN;    // up() stops here (protects motors)
 
-    // --- Soft landing (down only) ---
-    // Within SLOW_ZONE degrees of LOWER_LIMIT the speed follows sqrt(distance), i.e. a constant
-    // deceleration, so the lift eases onto the bottom instead of slamming. MIN_RPM keeps it
-    // from crawling forever right above the limit.
+    // --- Soft landing (both ends) ---
+    // Within SLOW_ZONE degrees of a limit the speed follows sqrt(distance), i.e. a constant
+    // deceleration, so the lift eases onto the stop instead of slamming. MIN_RPM keeps it
+    // from crawling forever right next to the limit.
     constexpr double SLOW_ZONE = 25.0;
     constexpr int    MIN_RPM   = 12;
 
@@ -58,14 +59,35 @@ namespace {
 }
 
 Lift::Lift()
-    : lift_motors({-2, 14}, pros::MotorGearset::red),
-      rot(lc::ROT_PORT) {}
+    : lift_motors({b_template::config::ports::LIFT_A, b_template::config::ports::LIFT_B},
+                  pros::MotorGearset::red),
+      rot(lc::ROT_PORT),
+      bottom_raw_(lc::BOTTOM) {}
 
-void Lift::init() {
+bool Lift::init() {
     lift_motors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
     lift_motors.set_current_limit_all(FULL_CURRENT_MA);
     low_current_ = false;
     rot.set_data_rate(5);
+
+    const std::int32_t cd = rot.get_angle();
+    if (cd == PROS_ERR) {
+        std::printf("[lift] rotation sensor not readable at boot: config zero kept; the lift "
+                    "won't move while the sensor can't be read\n");
+        return false;
+    }
+    const double raw = cd / 100.0;
+    double off = raw - lc::BOTTOM;                        // shortest way round the 0/360 seam
+    while (off >   180.0) off -= 360.0;
+    while (off <= -180.0) off += 360.0;
+    if (std::fabs(off) <= lc::REZERO_TOLERANCE) {
+        bottom_raw_ = raw;
+        std::printf("[lift] bottom re-zeroed to %.2f (config %.2f)\n", raw, lc::BOTTOM);
+        return true;
+    }
+    std::printf("[lift] WARNING raw %.2f is %.1f deg from BOTTOM %.2f: kept config zero. "
+                "Start with the lift down.\n", raw, off, lc::BOTTOM);
+    return false;
 }
 
 double Lift::angle() const {
@@ -73,7 +95,7 @@ double Lift::angle() const {
     if (cd == PROS_ERR) return std::nan("");
     // The raw angle falls as the lift rises, and it wraps at 0/360 mid-travel, so measure how
     // far it has moved from the bottom reading and fold the result into (-180, 180].
-    double p = lc::BOTTOM - cd / 100.0;
+    double p = bottom_raw_ - cd / 100.0;
     while (p >   180.0) p -= 360.0;
     while (p <= -180.0) p += 360.0;
     return p;                                             // 0 = bottom, RANGE = top
@@ -121,8 +143,9 @@ void Lift::up() {
     const double a = angle();
     if (std::isnan(a) || a >= UPPER_LIMIT) { stop(); return; }   // sensor fault also stops it
     if (check_jam(Dir::Up, a)) { stop(); return; }
+    const double rpm = approach_rpm(UPPER_LIMIT - a);     // ease into the top cutoff
     set_low_current(false);
-    lift_motors.move_velocity(JOG_RPM);
+    lift_motors.move_velocity(static_cast<int>(std::lround(rpm)));
 }
 
 void Lift::down() {

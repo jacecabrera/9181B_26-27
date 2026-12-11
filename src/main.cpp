@@ -26,15 +26,22 @@ void initialize() {
     left_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
     claw.init();
-    lift.init();                         // brake-hold on; robot should start with the lift down
+    if (!lift.init()) {                  // brake-hold on; robot should start with the lift down
+        master.rumble("-.-");
+        master.set_text(2, 0, "LIFT NOT DOWN");
+    }
     if (imu.reset(true) == PROS_ERR) {   // blocks ~2 s, keep the robot still
         master.rumble("---");
         master.set_text(0, 0, "IMU FAILED");
         std::printf("[init] IMU failed: odometry NOT started\n");
     } else {
+        // 5 ms updates so the heading changes every 10 ms loop (heading hold derives its rate
+        // from heading changes).
+        imu.set_data_rate(5);
         // Waits on the IMU, so only start it once the IMU is known good (a missing IMU reports
-        // "calibrating" forever). Does nothing if a tracking-wheel sensor is missing.
-        odometry.start_task();
+        // "calibrating" forever). Prints why if a tracking wheel is missing.
+        // Line 0: line 1 is overwritten by the lift readout in driver control.
+        if (!odometry.start_task()) master.set_text(0, 0, "ODOM FAILED");
     }
     // drive_distance measures with the vertical tracking wheel (falls back to motors if it fails).
     drive_chassis.set_tracking_wheel(&odom_vert, b_template::config::Y_ODOM_DIAMETER,
@@ -76,8 +83,9 @@ void competition_initialize() {}
 void autonomous() {
     left_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
     right_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
-    odometry.set_pose(0.0, 0.0, 0.0);    // auton starts at the origin, facing +Y
-    imu.set_heading(0.0);                // turn_to_angle() angles are from the auton start pose
+    // Auton starts at the origin, facing +Y. Sets the IMU heading too, so turn_to_angle()
+    // angles are from the auton start pose.
+    odometry.set_pose(0.0, 0.0, 0.0);
     run_selected_auton();
     const auto p = odometry.get_pose();
     std::printf("[auton] end pose x %.2f  y %.2f  theta %.1f\n", p.x, p.y, p.theta);
@@ -99,7 +107,6 @@ void autonomous() {
  */
 void opcontrol() {
     heading_hold.reset();
-    left_mg.tare_position_all();
 
     left_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
     right_mg.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);

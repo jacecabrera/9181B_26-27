@@ -9,10 +9,8 @@ namespace subsystem {
 class Claw {
 private:
     pros::v5::Motor claw_motor;
-    int stall_ticks = 0;
-    int last_dir = 0;
-    static constexpr int stall_power = 40;
-    static constexpr int stall_limit = 25;   // 25 loops * 10 ms
+    // No stall cut-off on purpose: the claw keeps full power so it keeps gripping. Holding it
+    // stalled for long stretches heats the motor, which lowers its torque.
 
 public:
     Claw(int port, bool reverse = false);

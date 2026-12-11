@@ -2,6 +2,7 @@
 
 #include "main.h"
 #include "drive_accel.hpp"
+#include "config.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -23,8 +24,10 @@ struct PIDController {
         return kp * error;
     }
 
-    double calculate_d(double gyro_rate) {
-        return kd * (-gyro_rate);
+    // heading_rate = how fast the HEADING is changing (deg/s, clockwise positive). The error
+    // is target - heading, so its rate is -heading_rate.
+    double calculate_d(double heading_rate) {
+        return kd * (-heading_rate);
     }
 };
 
@@ -38,6 +41,14 @@ struct HeadingHoldSystem {
     std::uint32_t last_print_time = 0;
     bool imu_error_notified = false;
 
+    // Heading rate is measured from the change in heading, not the raw gyro axis, so its sign
+    // is right however the IMU is mounted. Samples older than RATE_MAX_GAP_MS are not used.
+    double prev_heading = 0.0;
+    std::uint32_t prev_heading_ms = 0;
+    double heading_rate = 0.0;                     // deg/s, filtered
+    static constexpr std::uint32_t RATE_MAX_GAP_MS = 50;
+    static constexpr double RATE_FILTER = 0.5;     // new = F * raw + (1 - F) * old
+
     // Ramped forward power, kept between update() calls so the ramp can build up
     double forward_command = 0.0;
     std::uint32_t previous_update_time_ms = 0;
@@ -46,9 +57,11 @@ struct HeadingHoldSystem {
     void reset() {
         is_holding = false;
         imu_error_notified = false;
-        forward_command = 0.0; // <-- CHANGE THIS BACK TO 0.0
+        forward_command = 0.0;
         previous_update_time_ms = pros::millis();
-}
+        prev_heading_ms = 0;
+        heading_rate = 0.0;
+    }
 
 
     // speed_scale (0-1) caps the final motor power, e.g. to slow the drive while the lift is up.
@@ -94,6 +107,12 @@ struct HeadingHoldSystem {
         forward_command = b_template::drive_accel::ramp_forward_command(
             throttle, forward_command, seconds_since_last_update, deadband);
         double turn_command = b_template::drive_accel::stick_to_command(turn, deadband);
+        {   // Turn sensitivity and curve (config::driver)
+            namespace dc = b_template::config::driver;
+            const double frac = std::fabs(turn_command) / b_template::drive_accel::FULL_COMMAND;
+            turn_command = std::copysign(std::pow(frac, dc::TURN_CURVE) * dc::TURN_SENSITIVITY *
+                                         b_template::drive_accel::FULL_COMMAND, turn_command);
+        }
 
 
         // Both sticks neutral: release hold and stop
@@ -113,8 +132,7 @@ struct HeadingHoldSystem {
 
         // Ensures IMU readings with fallback and single-fire error notification
         double current_heading = imu.get_heading();
-        double gyro_rate = imu.get_gyro_rate().z;
-        if (!std::isfinite(current_heading) || !std::isfinite(gyro_rate)) {
+        if (!std::isfinite(current_heading) || current_heading == PROS_ERR_F) {
             if (!imu_error_notified) {
                 master.rumble(".---");
                 if constexpr (HEADING_DEBUG) {
@@ -126,12 +144,26 @@ struct HeadingHoldSystem {
             return;
         }
 
-        // Coasts for a short period after turning before latching the heading
+        // Heading rate from consecutive readings (wrapped, so 359 -> 1 is +2 deg)
         std::uint32_t current_time = pros::millis();
+        if (prev_heading_ms != 0 && current_time > prev_heading_ms &&
+            current_time - prev_heading_ms <= RATE_MAX_GAP_MS) {
+            double step = current_heading - prev_heading;
+            if (step > 180.0) step -= 360.0;
+            if (step < -180.0) step += 360.0;
+            const double raw = step / ((current_time - prev_heading_ms) / 1000.0);
+            heading_rate = RATE_FILTER * raw + (1.0 - RATE_FILTER) * heading_rate;
+        } else {
+            heading_rate = 0.0;                       // stale or first sample: no D this loop
+        }
+        prev_heading = current_heading;
+        prev_heading_ms = current_time;
+
+        // Coasts for a short period after turning before latching the heading
         if (!is_holding) {
             if constexpr (HEADING_DEBUG) {
                 std::printf("[HeadingHold waiting] elapsed=%lu ms | rate=%.2f deg/s\n",
-                            (unsigned long)(current_time - last_turn_time), gyro_rate);
+                            (unsigned long)(current_time - last_turn_time), heading_rate);
             }
 
             if (current_time - last_turn_time >= latch_delay_ms) {
@@ -155,7 +187,7 @@ struct HeadingHoldSystem {
             double adjusted_error = (error > 0.0) ? (error - error_deadband) : (error + error_deadband);
             p_correction = pid.calculate_p(adjusted_error);
         }
-        double d_correction = pid.calculate_d(gyro_rate);
+        double d_correction = pid.calculate_d(heading_rate);
         double correction = p_correction + d_correction;
 
         // Proportional to throttle
@@ -191,7 +223,7 @@ struct HeadingHoldSystem {
         if constexpr (HEADING_DEBUG) {
             if (current_time - last_print_time >= 200) {
                 std::printf("[HeadingHold] Target: %.2f | Curr: %.2f | Err: %.2f | Rate: %.2f | P: %.2f | D: %.2f | Tot: %.2f\n",
-                            target_heading, current_heading, error, gyro_rate, p_correction, d_correction, correction);
+                            target_heading, current_heading, error, heading_rate, p_correction, d_correction, correction);
                 last_print_time = current_time;
             }
         }

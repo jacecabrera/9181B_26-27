@@ -31,7 +31,7 @@ struct ExitConditions {
     double        large_error;   // "close enough" once inside this...
     std::uint32_t large_ms;      // ...for this long, moving or not (0 = off)
     double        stop_speed;    // below this counts as stopped
-    std::uint32_t stall_ms;      // stopped outside the small window this long = stalled (0 = off)
+    std::uint32_t stall_ms;      // stopped OUTSIDE the large window this long = stalled (0 = off)
 };
 
 inline ExitConditions drive_exits() {
@@ -120,11 +120,20 @@ public:
     MoveResult turn_to_angle(double target_heading, TurnOptions opt = {});
 
     /**
+     * Point turn BY an amount from where the robot points now: positive = clockwise. Any size
+     * and direction you ask for (turn_by(360) does a full turn; turn_by(-180) always goes
+     * counter-clockwise), unlike turn_to_angle which always takes the short way.
+     */
+    MoveResult turn_by(double degrees, TurnOptions opt = {});
+
+    /**
      * Swing turn to a heading: only `moving` drives, the other side brake-holds, so the robot
      * pivots around the held side. Uses the SWING gains.
      * Left side forward turns clockwise; right side forward turns counter-clockwise.
      */
     MoveResult swing_to_angle(double target_heading, Side moving, TurnOptions opt = swing_defaults());
+    /** Swing turn BY an amount (positive = clockwise), any size and direction. */
+    MoveResult swing_by(double degrees, Side moving, TurnOptions opt = swing_defaults());
 
     /**
      * Measure drive_distance with an unpowered tracking wheel instead of the drive motors, so
@@ -136,7 +145,9 @@ public:
 
 private:
     enum class TurnMode { Point, SwingLeft, SwingRight };
-    MoveResult run_turn(double target_heading, TurnMode mode, const TurnOptions& opt);
+    // relative = false: target is a heading, short way round.
+    // relative = true:  target is degrees to turn from now, tracked on the unwrapped rotation.
+    MoveResult run_turn(double target, bool relative, TurnMode mode, const TurnOptions& opt);
 
     double avg_position(pros::MotorGroup& g) const;
     bool   wheel_travel_in(double& inches) const;     // tracking wheel + offset correction

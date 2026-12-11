@@ -4,17 +4,15 @@
 #include "pros/imu.hpp"
 #include "pros/rotation.hpp"
 #include "pros/rtos.hpp"
+#include "b_template/util/pose.hpp"
 #include <atomic>
 #include <memory>
 
 namespace b_template {
 namespace chassis {
 
-struct pose {
-    double x = 0.0;      // inches
-    double y = 0.0;      // inches
-    double theta = 0.0;  // degrees, clockwise from +Y
-};
+// The project-wide pose type: x right, y forward (inches), theta degrees clockwise from +y.
+using pose = b_template::Pose;
 
 class odom {
 public:
@@ -26,9 +24,11 @@ public:
     odom(const odom&) = delete;
     odom& operator=(const odom&) = delete;
 
-    void start_task();
+    // Starts the tracking task. Returns false (and prints why) if a sensor can't be read.
+    bool start_task();
     void update();
     pose get_pose();
+    // Sets the pose AND the IMU (rotation and heading), so turns and odometry agree.
     void set_pose(double x, double y, double theta_deg);
 
 private:
