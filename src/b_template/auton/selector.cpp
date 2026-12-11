@@ -6,56 +6,48 @@
 
 AutonConfig selected_auton;
 
-// Content panels for each tab
 static lv_obj_t * panel_red;
 static lv_obj_t * panel_blue;
 static lv_obj_t * panel_skills;
 
-// Routine display labels for each tab
 static lv_obj_t * red_display_lbl;
 static lv_obj_t * blue_display_lbl;
 static lv_obj_t * skills_display_lbl;
 
-// Bottom status label
 static lv_obj_t * status_label;
 
-// Index of `r` in a routine list (0 if missing).
 template <std::size_t N>
 static constexpr int index_of(const AutonRoutineInfo (&list)[N], AutonRoutine r) {
     for (std::size_t i = 0; i < N; ++i) if (list[i].routine == r) return static_cast<int>(i);
     return 0;
 }
 
-// Selection indices. Red and blue default to Do Nothing, so a robot nobody set up on the
-// brain stays still instead of running whatever is first in the list.
-static int red_index = index_of(RED_ROUTINES, AutonRoutine::RED_DO_NOTHING);
-static int blue_index = index_of(BLUE_ROUTINES, AutonRoutine::BLUE_DO_NOTHING);
+// red and blue start on do nothing in case nobody picks an auton
+static int red_index = index_of(RED_ROUTINES, AutonRoutine::RedDoNothing);
+static int blue_index = index_of(BLUE_ROUTINES, AutonRoutine::BlueDoNothing);
 static int skills_index = 0;
 
-// Forward declarations
-static void update_status_display(void);
+static void update_status_display();
 static void tab_switch_event_cb(lv_event_t * e);
 static void arrow_event_cb(lv_event_t * e);
 
-// Helper to grab currently selected info from the registry
 static const AutonRoutineInfo& get_current_info() {
-    if (selected_auton.alliance == Alliance::RED) {
+    if (selected_auton.alliance == Alliance::Red) {
         return RED_ROUTINES[red_index];
-    } else if (selected_auton.alliance == Alliance::BLUE) {
+    } else if (selected_auton.alliance == Alliance::Blue) {
         return BLUE_ROUTINES[blue_index];
     } else {
         return SKILLS_ROUTINES[skills_index];
     }
 }
 
-void auton_selector_init(void) {
-    std::printf(">>> AUTON SELECTOR INIT CALLED <<<\n");
+void auton_selector_init() {
     lv_obj_t * scr = lv_screen_active();
 
-    lv_obj_set_style_bg_color(scr, lv_color_hex(0x101010), 0); // Dark grey
+    lv_obj_set_style_bg_color(scr, lv_color_hex(0x101010), 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
 
-    // 1. Top Tab Switcher Buttons (Red, Blue, Skills)
+    // tab buttons
     lv_obj_t * btn_tab_red = lv_obj_create(scr);
     lv_obj_set_size(btn_tab_red, 140, 32);
     lv_obj_align(btn_tab_red, LV_ALIGN_TOP_LEFT, 15, 8);
@@ -90,7 +82,7 @@ void auton_selector_init(void) {
     lv_obj_set_style_text_color(lbl_skills, lv_color_black(), 0);
     lv_obj_center(lbl_skills);
 
-    // 2. Master Content Panels with Tab Background Hues
+    // one panel per tab, only the selected one is shown
     panel_red = lv_obj_create(scr);
     lv_obj_set_size(panel_red, 450, 145);
     lv_obj_align(panel_red, LV_ALIGN_TOP_LEFT, 15, 45);
@@ -114,9 +106,7 @@ void auton_selector_init(void) {
     lv_obj_set_style_bg_opa(panel_skills, LV_OPA_30, 0);
     lv_obj_add_flag(panel_skills, LV_OBJ_FLAG_HIDDEN);
 
-    // ==========================================
-    // RED TAB CONTENT
-    // ==========================================
+    // red tab
     lv_obj_t * red_left_arrow = lv_obj_create(panel_red);
     lv_obj_set_size(red_left_arrow, 60, 90);
     lv_obj_align(red_left_arrow, LV_ALIGN_LEFT_MID, 5, 0);
@@ -146,9 +136,7 @@ void auton_selector_init(void) {
     lv_label_set_text(r_r_lbl, ">");
     lv_obj_center(r_r_lbl);
 
-    // ==========================================
-    // BLUE TAB CONTENT
-    // ==========================================
+    // blue tab
     lv_obj_t * blue_left_arrow = lv_obj_create(panel_blue);
     lv_obj_set_size(blue_left_arrow, 60, 90);
     lv_obj_align(blue_left_arrow, LV_ALIGN_LEFT_MID, 5, 0);
@@ -178,9 +166,7 @@ void auton_selector_init(void) {
     lv_label_set_text(b_r_lbl, ">");
     lv_obj_center(b_r_lbl);
 
-    // ==========================================
-    // SKILLS TAB CONTENT
-    // ==========================================
+    // skills tab
     lv_obj_t * skills_left_arrow = lv_obj_create(panel_skills);
     lv_obj_set_size(skills_left_arrow, 60, 90);
     lv_obj_align(skills_left_arrow, LV_ALIGN_LEFT_MID, 5, 0);
@@ -212,19 +198,16 @@ void auton_selector_init(void) {
     lv_obj_set_style_text_color(s_r_lbl, lv_color_black(), 0);
     lv_obj_center(s_r_lbl);
 
-    // ==========================================
-    // 3. BOTTOM STATUS BAR
-    // ==========================================
+    // status bar
     status_label = lv_label_create(scr);
     lv_obj_align(status_label, LV_ALIGN_BOTTOM_MID, 0, -4);
     
-    // Initialize default selected routine
-    selected_auton.alliance = Alliance::RED;
+    selected_auton.alliance = Alliance::Red;
     selected_auton.routine = RED_ROUTINES[red_index].routine;
     update_status_display();
 }
 
-static void update_status_display(void) {
+static void update_status_display() {
     char buf[64];
     std::snprintf(buf, sizeof(buf), "Selected Auton: %s", get_current_info().name);
     lv_label_set_text(status_label, buf);
@@ -239,15 +222,15 @@ static void tab_switch_event_cb(lv_event_t * e) {
 
     if (tab_index == 0) {
         lv_obj_remove_flag(panel_red, LV_OBJ_FLAG_HIDDEN);
-        selected_auton.alliance = Alliance::RED;
+        selected_auton.alliance = Alliance::Red;
         selected_auton.routine = RED_ROUTINES[red_index].routine;
     } else if (tab_index == 1) {
         lv_obj_remove_flag(panel_blue, LV_OBJ_FLAG_HIDDEN);
-        selected_auton.alliance = Alliance::BLUE;
+        selected_auton.alliance = Alliance::Blue;
         selected_auton.routine = BLUE_ROUTINES[blue_index].routine;
     } else if (tab_index == 2) {
         lv_obj_remove_flag(panel_skills, LV_OBJ_FLAG_HIDDEN);
-        selected_auton.alliance = Alliance::SKILLS;
+        selected_auton.alliance = Alliance::Skills;
         selected_auton.routine = SKILLS_ROUTINES[skills_index].routine;
     }
     update_status_display();
@@ -256,17 +239,17 @@ static void tab_switch_event_cb(lv_event_t * e) {
 static void arrow_event_cb(lv_event_t * e) {
     int direction = (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (selected_auton.alliance == Alliance::RED) {
+    if (selected_auton.alliance == Alliance::Red) {
         int total = std::size(RED_ROUTINES);
         red_index = (red_index + direction + total) % total;
         lv_label_set_text(red_display_lbl, RED_ROUTINES[red_index].name);
         selected_auton.routine = RED_ROUTINES[red_index].routine;
-    } else if (selected_auton.alliance == Alliance::BLUE) {
+    } else if (selected_auton.alliance == Alliance::Blue) {
         int total = std::size(BLUE_ROUTINES);
         blue_index = (blue_index + direction + total) % total;
         lv_label_set_text(blue_display_lbl, BLUE_ROUTINES[blue_index].name);
         selected_auton.routine = BLUE_ROUTINES[blue_index].routine;
-    } else if (selected_auton.alliance == Alliance::SKILLS) {
+    } else if (selected_auton.alliance == Alliance::Skills) {
         int total = std::size(SKILLS_ROUTINES);
         skills_index = (skills_index + direction + total) % total;
         lv_label_set_text(skills_display_lbl, SKILLS_ROUTINES[skills_index].name);

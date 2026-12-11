@@ -1,25 +1,22 @@
-#ifndef B_TEMPLATE_SUBSYSTEM_CLAW_HPP
-#define B_TEMPLATE_SUBSYSTEM_CLAW_HPP
+#pragma once
 
 #include "main.h"
 
 namespace b_template {
 namespace subsystem {
 
+// no stall cutoff so it keeps gripping. watch motor temp if it's held closed a long time
 class Claw {
-private:
-    pros::v5::Motor claw_motor;
-    // No stall cut-off on purpose: the claw keeps full power so it keeps gripping. Holding it
-    // stalled for long stretches heats the motor, which lowers its torque.
-
 public:
-    Claw(int port, bool reverse = false);
-    void init();               // call once from initialize()
-    void spin(int power);      // -127..127
+    explicit Claw(int port, bool reverse = false);
+    void init();
+    void spin(int power); // -127 to 127
     void stop();
+
+private:
+    pros::Motor motor_;
 };
 
-} // namespace subsystem
-} // namespace b_template
+}
+}
 
-#endif

@@ -1,5 +1,6 @@
 #include "b_template/chassis/odom.hpp"
 
+#include "b_template/util/math_utils.hpp"
 #include "pros/error.h"
 
 #include <cmath>
@@ -10,14 +11,7 @@ namespace b_template {
 namespace chassis {
 
 namespace {
-constexpr double PI = 3.14159265358979323846;
-
-double to_rad(double degrees) {
-    return degrees * PI / 180.0;
-}
-
-//Locks mutex and guarantees that locks are always safely released even when code returns early
-//Prevents deadlocks and robot freezes
+// takes the mutex and always gives it back, even on an early return
 class MutexGuard {
 public:
     explicit MutexGuard(pros::Mutex& mutex) : mutex_(mutex) {
@@ -42,17 +36,17 @@ bool read_wheel_inches(pros::Rotation& rotation, double diameter,
         return false;
     }
 
-    // Rotation sensor positions are in centidegrees.
-    inches_out = (static_cast<double>(raw) / 100.0 / 360.0) * PI * diameter;
+    // position is in centidegrees
+    inches_out = (static_cast<double>(raw) / 100.0 / 360.0) * math::PI * diameter;
     return std::isfinite(inches_out);
 }
 
 bool valid_imu_reading(double degrees) {
     return std::isfinite(degrees) && degrees != PROS_ERR_F;
 }
-} // namespace
+}
 
-odom::odom(pros::Rotation& vert, pros::Rotation& horiz, pros::Imu& imu,
+Odom::Odom(pros::Rotation& vert, pros::Rotation& horiz, pros::Imu& imu,
            double vert_diameter, double horiz_diameter,
            double vert_offset, double horiz_offset)
     : vert_(vert),
@@ -63,21 +57,21 @@ odom::odom(pros::Rotation& vert, pros::Rotation& horiz, pros::Imu& imu,
       vert_offset_(vert_offset),
       horiz_offset_(horiz_offset) {}
 
-odom::~odom() {
+Odom::~Odom() {
     stop_task();
 }
 
-void odom::stop_task() {
+void Odom::stop_task() {
     task_running_.store(false);
 
-    // Let the loop finish its current update before the odom object is destroyed.
+    // let the current update finish before stopping
     if (task_) {
         task_->join();
         task_.reset();
     }
 }
 
-bool odom::start_task() {
+bool Odom::start_task() {
     while (imu_.is_calibrating()) {
         pros::delay(10);
     }
@@ -91,22 +85,22 @@ bool odom::start_task() {
     if (!std::isfinite(vert_d_) || !std::isfinite(horiz_d_) ||
         vert_d_ <= 0.0 || horiz_d_ <= 0.0 ||
         !std::isfinite(vert_offset_) || !std::isfinite(horiz_offset_)) {
-        std::printf("[odom] NOT started: bad wheel diameter/offset in config\n");
+        std::printf("[odom] bad wheel size/offset in config\n");
         return false;
     }
 
     if (vert_.reset_position() == PROS_ERR) {
-        std::printf("[odom] NOT started: vertical tracking wheel (port %d) not readable\n", vert_.get_port());
+        std::printf("[odom] can't read vertical wheel (port %d)\n", vert_.get_port());
         return false;
     }
     if (horiz_.reset_position() == PROS_ERR) {
-        std::printf("[odom] NOT started: horizontal tracking wheel (port %d) not readable\n", horiz_.get_port());
+        std::printf("[odom] can't read horizontal wheel (port %d)\n", horiz_.get_port());
         return false;
     }
 
     const double heading_deg = imu_.get_rotation();
     if (!valid_imu_reading(heading_deg)) {
-        std::printf("[odom] NOT started: IMU not readable\n");
+        std::printf("[odom] can't read imu\n");
         return false;
     }
 
@@ -116,7 +110,7 @@ bool odom::start_task() {
 
     prev_vert_pos_ = 0.0;
     prev_horiz_pos_ = 0.0;
-    prev_theta_ = to_rad(heading_deg);
+    prev_theta_ = math::deg_to_rad(heading_deg);
 
     task_running_.store(true);
     task_ = std::make_unique<pros::Task>([this] {
@@ -128,7 +122,7 @@ bool odom::start_task() {
     return true;
 }
 
-void odom::update() {
+void Odom::update() {
     MutexGuard lock(pose_mutex_);
 
     double vert_inches = 0.0;
@@ -143,7 +137,7 @@ void odom::update() {
         return;
     }
 
-    const double theta = to_rad(heading_deg);
+    const double theta = math::deg_to_rad(heading_deg);
     const double d_vert = vert_inches - prev_vert_pos_;
     const double d_horiz = horiz_inches - prev_horiz_pos_;
     const double d_theta = theta - prev_theta_;
@@ -161,15 +155,14 @@ void odom::update() {
     } else {
         const double chord = 2.0 * std::sin(d_theta / 2.0);
 
-        // For clockwise-positive turns, the horizontal wheel's forward
-        // position contributes +offset*d_theta to its travel; subtract it
-        // to recover center motion. The vertical wheel's rightward position
-        // contributes -offset*d_theta; add it back to recover center motion.
+        // turning adds travel to off-center wheels, take it back out to get the center's motion.
+        // horizontal wheel in front gets +offset*dtheta, vertical wheel to the right gets
+        // -offset*dtheta
         local_x = chord * (d_horiz / d_theta - horiz_offset_);
         local_y = chord * (d_vert / d_theta + vert_offset_);
     }
 
-    // Local X is right and local Y is forward; heading is clockwise from +Y.
+    // local x = right, local y = forward, heading clockwise from +y
     const double avg_heading = theta - d_theta / 2.0;
     current_pose_.x += local_y * std::sin(avg_heading)
                      + local_x * std::cos(avg_heading);
@@ -178,12 +171,12 @@ void odom::update() {
     current_pose_.theta = heading_deg;
 }
 
-pose odom::get_pose() {
+Pose Odom::get_pose() {
     MutexGuard lock(pose_mutex_);
     return current_pose_;
 }
 
-void odom::set_pose(double x, double y, double theta_deg) {
+void Odom::set_pose(double x, double y, double theta_deg) {
     if (!std::isfinite(x) || !std::isfinite(y) ||
         !std::isfinite(theta_deg)) {
         return;
@@ -191,11 +184,10 @@ void odom::set_pose(double x, double y, double theta_deg) {
 
     MutexGuard lock(pose_mutex_);
 
-    // Turns use get_heading() and odometry uses get_rotation(): the IMU keeps a separate
-    // offset for each, so set both or they disagree.
+    // turns use get_heading() and odom uses get_rotation(), the imu tracks them separately
     const double heading = std::fmod(std::fmod(theta_deg, 360.0) + 360.0, 360.0);
     if (imu_.set_rotation(theta_deg) == PROS_ERR || imu_.set_heading(heading) == PROS_ERR) {
-        std::printf("[odom] set_pose: IMU write failed, pose unchanged\n");
+        std::printf("[odom] set_pose failed\n");
         return;
     }
 
@@ -203,7 +195,7 @@ void odom::set_pose(double x, double y, double theta_deg) {
     current_pose_.y = y;
     current_pose_.theta = theta_deg;
     pose_was_set_ = true;
-    prev_theta_ = to_rad(theta_deg);
+    prev_theta_ = math::deg_to_rad(theta_deg);
   }
- } // namespace chassis
-} // namespace b_template
+}
+}

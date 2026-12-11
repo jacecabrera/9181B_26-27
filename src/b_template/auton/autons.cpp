@@ -4,48 +4,66 @@
 #include "globals.hpp"
 #include "config.hpp"
 #include "b_template/util/tuning.hpp"
-#include "b_template/subsystem/toggle_mechanism.hpp"
 
-// Moves use the live gains (config.hpp defaults, or whatever the PID tuner last set).
-// Options go in braces, in the order DriveOptions / TurnOptions declares them:
-//   drive_chassis.drive_distance(24);                                    // defaults
-//   drive_chassis.drive_distance(24, {.timeout_ms = 2000, .max_mv = 8000});
-//   drive_chassis.turn_to_angle(90, {.min_mv = 4000, .early_exit = 5});  // chain into the next move
-//   drive_chassis.swing_to_angle(45, b_template::chassis::Side::Left);
-//   drive_chassis.turn_by(-135);    // relative turn, any size, direction as given
-// End every chain with a normal (non-early-exit) move, or the robot keeps driving.
-// --- Red Routine Implementations ---
-void turn_90(void) {
+// auton reference
+//
+// drive (all wait until done)
+//   drive_chassis.drive_distance(in, {opts})       - negative = backwards
+//   drive_chassis.turn_to_angle(deg, {opts})       - absolute heading, short way around
+//   drive_chassis.turn_by(deg, {opts})             - relative, + = clockwise
+//   drive_chassis.swing_to_angle(deg, side, {opts})
+//   drive_chassis.swing_by(deg, side, {opts})      - side is b_template::chassis::Side::Left / Right
+//
+//   drive opts, in this order: .timeout_ms .max_mv .min_mv .early_exit .heading .cruise_mv
+//   turn opts, in this order:  .timeout_ms .max_mv .min_mv .early_exit
+//   chaining: set .min_mv and .early_exit to carry speed into the next move,
+//   always end a chain with a normal move
+//
+// lift
+//   lift.move_to(deg, timeout_ms, max_rpm)         - waits, deg above the bottom
+//   lift.angle()
+//
+// claw (doesn't wait)
+//   claw.spin(power)                               - -127 to 127
+//   claw.stop()
+//
+// toggle
+//   toggle.spin(rpm) / toggle.stop()               - doesn't wait, -200 to 200 rpm
+//   toggle.spin_for(rpm, ms)                       - waits
+//   toggle.spin_rotations(rot, rpm, timeout_ms)    - waits
+//
+// pros::delay(ms) to pause
+
+void turn_90() {
     drive_chassis.turn_to_angle(90.0);
 }
-void turn_180(void) {
-    drive_chassis.turn_by(180.0);    // relative: always clockwise
+void turn_180() {
+    drive_chassis.turn_by(180.0);
 }
-void turn_360(void) {
-    drive_chassis.turn_by(360.0);    // a full turn (turn_to_angle(360) would not move)
-}
-
-
-void run_red_goal_rush(void) {
+void turn_360() {
+    drive_chassis.turn_by(360.0); // turn_to_angle(360) wouldn't move
 }
 
 
-void run_red_safe_wp(void) {
-    //drive_chassis.drive_distance(24.0);
+void run_red_goal_rush() {
+}
+
+
+void run_red_safe_wp() {
     drive_chassis.turn_to_angle(90.0);
     claw.spin(127); pros::delay(400); claw.stop();
 }
 
-void run_red_elims(void) {
+void run_red_elims() {
 }
 
-void run_red_do_nothing(void) {
+void run_red_do_nothing() {
     drive_chassis.drive_distance(2, {.timeout_ms = 3000});
     pros::delay(1000);
     lift.move_to(15);
-    toggle_spin(-127);
+    toggle.spin(-127);
     pros::delay(1000);
-    toggle_stop();
+    toggle.stop();
     lift.move_to(25);
     drive_chassis.drive_distance(14, {.timeout_ms = 3000});
     drive_chassis.turn_to_angle(90.0);
@@ -63,81 +81,75 @@ void run_red_do_nothing(void) {
     claw.stop();
 }
 
-// --- Blue Routine Implementations ---
-void run_blue_goal_rush(void) {
+void run_blue_goal_rush() {
 }
 
-void run_blue_safe_wp(void) {
+void run_blue_safe_wp() {
 }
 
-void run_blue_elims(void) {
+void run_blue_elims() {
 }
 
-void run_blue_do_nothing(void) {
+void run_blue_do_nothing() {
 }
 
-void run_skills_full(void) {
+void run_skills_full() {
 }
 
-void run_skills_half(void) {
+void run_skills_half() {
 }
 
-void run_skills_speedrun(void) {
+void run_skills_speedrun() {
 }
 
-//main selector
-void run_selected_auton(void) {
+void run_selected_auton() {
     switch (selected_auton.routine) {
-        // Red cases
-        case AutonRoutine::TURN_90:
+        case AutonRoutine::Turn90:
             turn_90();
             break;
-        case AutonRoutine::TURN_180:
+        case AutonRoutine::Turn180:
             turn_180();
             break;
-        case AutonRoutine::TURN_360:
+        case AutonRoutine::Turn360:
             turn_360();
             break;
-        case AutonRoutine::RED_GOAL_RUSH:
+        case AutonRoutine::RedGoalRush:
             run_red_goal_rush();
             break;
-        case AutonRoutine::RED_SAFE_WP:
+        case AutonRoutine::RedSafeWp:
             run_red_safe_wp();
             break;
-        case AutonRoutine::RED_ELIMS:
+        case AutonRoutine::RedElims:
             run_red_elims();
             break;
-        case AutonRoutine::RED_DO_NOTHING:
+        case AutonRoutine::RedDoNothing:
             run_red_do_nothing();
             break;
 
-        // Blue cases
-        case AutonRoutine::BLUE_GOAL_RUSH:
+        case AutonRoutine::BlueGoalRush:
             run_blue_goal_rush();
             break;
-        case AutonRoutine::BLUE_SAFE_WP:
+        case AutonRoutine::BlueSafeWp:
             run_blue_safe_wp();
             break;
-        case AutonRoutine::BLUE_ELIMS:
+        case AutonRoutine::BlueElims:
             run_blue_elims();
             break;
-        case AutonRoutine::BLUE_DO_NOTHING:
+        case AutonRoutine::BlueDoNothing:
             run_blue_do_nothing();
             break;
 
-        // Skills cases
-        case AutonRoutine::SKILLS_FULL:
+        case AutonRoutine::SkillsFull:
             run_skills_full();
             break;
-        case AutonRoutine::SKILLS_HALF:
+        case AutonRoutine::SkillsHalf:
             run_skills_half();
             break;
-        case AutonRoutine::SKILLS_SPEEDRUN:
+        case AutonRoutine::SkillsSpeedrun:
             run_skills_speedrun();
             break;
 
         default:
-            // Fallback safety action if an unassigned state happens
             break;
     }
 }

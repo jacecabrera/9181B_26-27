@@ -1,6 +1,6 @@
 #pragma once
 
-#include "auton_registry.hpp" // Pull in Alliance and AutonRoutine from the registry
+#include "auton_registry.hpp"
 
 struct AutonConfig {
     Alliance alliance;
@@ -9,4 +9,4 @@ struct AutonConfig {
 
 extern AutonConfig selected_auton;
 
-void auton_selector_init(void);
+void auton_selector_init();
